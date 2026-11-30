@@ -10,3 +10,5 @@ function workDay(){if(needs.energy<20||needs.hunger<15){toast("Kebutuhan terlalu
 const baseRender=render;render=function(){baseRender();needsRender()};
 const baseChoose=choose;choose=function(i){baseChoose(i);needs.hunger=Math.max(0,needs.hunger-10);needs.energy=Math.max(0,needs.energy-8);if(needs.hunger===0)state.health=Math.max(1,state.health-2);saveGame();needsRender()};
 needsRender();
+
+// Trigger automated syntax audit.
