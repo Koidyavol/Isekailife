@@ -1,0 +1,8 @@
+const shopItems=[{id:"bread",name:"Roti",icon:"🍞",price:3,desc:"Makanan sederhana."},{id:"herb",name:"Herba",icon:"🌿",price:4,desc:"Tanaman yang berguna."},{id:"potion",name:"Potion kecil",icon:"🧪",price:8,desc:"Ramuan pemulih."},{id:"toy",name:"Mainan kayu",icon:"🪀",price:5,desc:"Mainan sederhana."}];
+state.inventory=state.inventory||[];
+function inventoryCount(id){return state.inventory.filter(x=>x===id).length}
+function buyItem(id){let item=shopItems.find(x=>x.id===id);if(!item)return;if(state.money<item.price){toast("Uang tidak cukup.");return}state.money-=item.price;state.inventory.push(id);log("Membeli "+item.name+" seharga "+item.price+".");saveGame();render();openShop();toast("Berhasil membeli "+item.name)}
+function openShop(){openModal('<h2>🛒 Toko Desa</h2><div class="small">Uang: ¤ '+state.money+'</div>'+shopItems.map(i=>'<div class="item">'+i.icon+' <b>'+i.name+'</b><br><small>'+i.desc+' · Harga ¤ '+i.price+' · Dimiliki '+inventoryCount(i.id)+'</small><button data-id="'+i.id+'" onclick="buyItem(this.dataset.id)">Beli</button></div>').join('')+'<button class="choice" onclick="openInventory()">🎒 Buka inventori</button><button class="choice" onclick="openWorld()">Kembali</button>')}
+function openInventory(){openModal('<h2>🎒 Inventori</h2>'+ (state.inventory.length?shopItems.map(i=>inventoryCount(i.id)?'<div class="item">'+i.icon+' '+i.name+' <small>Jumlah: '+inventoryCount(i.id)+'</small></div>':'').join(''):'<div class="item">Inventori kosong.</div>')+'<button class="choice" onclick="openShop()">Kembali ke toko</button>')}
+const oldVisitPlace=visitPlace;
+visitPlace=function(name){if(name==="Toko"){state.place=name;render();openShop();return}oldVisitPlace(name)};
