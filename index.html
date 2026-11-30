@@ -7,7 +7,8 @@
 <div class="viewport"><canvas id="world"></canvas><div class="hint" id="hint">Jelajahi desa · dekati warga untuk berinteraksi</div><div class="toast" id="toast"></div><div class="modal" id="modal"><button class="btn close" onclick="closeModal()">✕</button><h3 id="mtitle">Interaksi</h3><p id="mtext"></p><div id="mbtns"></div></div></div>
 <footer class="bottom"><div class="dpad"><button class="up" data-dir="up">▲</button><button class="left" data-dir="left">◀</button><button class="down" data-dir="down">▼</button><button class="right" data-dir="right">▶</button></div><div class="actions"><button class="btn" onclick="interact()">✦ Interaksi</button><button class="btn" onclick="showMap()">Map</button></div></footer></div>
 <script>
-const canvas=document.getElementById('world'),ctx=canvas.getContext('2d');let W=0,H=0,scale=1,px=0,py=0,dir='down',moving=false,camX=0,camY=0,clock=8*60,near=null,walkFrame=0;\nconst playerSprite=new Image();playerSprite.src='assets/characters/player.png';playerSprite.onload=draw;
+const canvas=document.getElementById('world'),ctx=canvas.getContext('2d');let W=0,H=0,scale=1,px=0,py=0,dir='down',moving=false,camX=0,camY=0,clock=8*60,near=null,walkFrame=0;
+const playerSprite=new Image();playerSprite.src='assets/characters/player.png';playerSprite.onload=draw;
 const tile=48,mapW=36,mapH=30;let world=[];
 function rand(n){return Math.random()*n}
 for(let y=0;y<mapH;y++){world[y]=[];for(let x=0;x<mapW;x++){let v='grass';if(x>8&&x<27&&y>7&&y<23)v='meadow';if((x%11===0||y%13===0)&&x>2&&y>2)v='path';world[y][x]=v}}
