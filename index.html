@@ -635,7 +635,19 @@ function renderTactics(){
  html+='</div><div class="panel"><h3>📐 Dampak instruksi</h3><div class="stat"><span>Mentalitas</span><b>'+esc(t.mentality)+'</b></div><div class="stat"><span>Pressing</span><b>'+esc(t.pressing)+'</b></div><div class="stat"><span>Garis pertahanan</span><b>'+esc(t.defensiveLine)+'</b></div><div class="muted small">Pressing ekstrem dan garis tinggi lebih agresif, tetapi meningkatkan kelelahan serta ruang di belakang pertahanan.</div></div>';
  document.getElementById('screen').innerHTML=html;drawPitch();
 }
+function renderSquad(){
+ var html='<div class="panel"><h3>👥 Skuad utama & cadangan</h3><div class="stat"><span>Pemain terdaftar</span><b>'+S.players.length+' / 25</b></div><div class="stat"><span>Starter</span><b>'+S.players.filter(function(p){return p.starter}).length+' / 11</b></div><div class="muted small">Pilih 11 starter. Tombol negosiasi membuka penawaran gaji, durasi, dan bonus.</div>';
+ S.players.forEach(function(p,i){
+  var status=p.injuryWeeks>0?'Cedera '+p.injuryWeeks+' pekan':p.banWeeks>0?'Skorsing '+p.banWeeks+' pekan':p.transferRequest?'Meminta dijual':'Siap bermain';
+  html+='<div class="player"><div><b>'+esc(p.name)+'</b> <span class="badge">'+esc(p.pos)+'</span><div class="muted small">Usia '+p.age+' • OVR '+p.ovr+' • Potensi '+(p.potential||p.ovr)+' • Fitness '+Math.round(p.fitness||0)+' • Moral '+Math.round(p.morale||0)+'</div><div class="muted small">Gaji '+money(p.wage||0)+'/pekan • Kontrak '+Math.max(0,Math.ceil((p.contractWeeks||0)/4))+' bulan • '+status+'</div><div class="inline"><button class="btn '+(p.starter?'':'alt')+'" style="width:auto" onclick="togglePlayerAt('+i+')"'+(p.injuryWeeks>0||p.banWeeks>0?' disabled':'')+'>'+(p.starter?'Starter':'Pilih')+'</button><button class="btn alt" style="width:auto" onclick="negotiatePlayerAt('+i+')">Negosiasi</button>';
+  if(!p.starter&&S.players.length>11&&p.loanedFrom===undefined)html+='<button class="btn warn" style="width:auto" onclick="sellPlayerAt('+i+')">Jual</button>';
+  html+='</div></div><b>'+p.ovr+'</b>'+attrHTML(p)+'</div>';
+ });
+ html+='</div><div class="panel"><h3>🎓 Akademi pemuda</h3><div class="muted small">Prospek akademi berusia 15–18 tahun tersedia di pusat latihan. Kuota promosi satu pemain setiap musim.</div><div class="stat"><span>Kuota musim ini</span><b>'+(S.youthRecruitmentUsed?'Sudah digunakan':'Tersedia')+'</b></div><button class="btn" onclick="show(&quot;training&quot;)">Buka akademi & pusat latihan</button></div>';
+ document.getElementById('screen').innerHTML=html;
+}
 function render(tab){
+ if(tab==='squad'){renderSquad();return}
  if(tab==='inbox'){renderInbox();return}
  if(tab==='contracts'){renderContracts();return}
  if(tab==='training'){renderTraining();return}
@@ -703,15 +715,30 @@ function matchRender(){
  return B.matchRender();
 }
 function apply(m){if(m&&m.competition==='europe'){applyEuropeResult(m);return}return B.apply(m)}
+function chooseNewCareer(){
+ var result=B.choose.apply(this,arguments);
+ ensure();
+ if(S&&S.manager&&S.leagueCountry&&S.fmxVersion!==1){
+  S.fmxVersion=1;
+  news('Sistem manajemen lanjutan aktif. Periksa skuad, kontrak, taktik, dan akademi.','success');
+  save(true);
+ }
+ initUI();update();return result;
+}
 function initUI(){
  var nav=document.querySelector('.nav');
  if(nav&&!document.getElementById('navInbox'))nav.insertAdjacentHTML('beforeend','<button id="navInbox" onclick="show(\'inbox\',this)">📨 Inbox</button><button onclick="show(\'contracts\',this)">📝 Kontrak</button><button onclick="show(\'training\',this)">🏋️ Latihan</button><button onclick="show(\'europe\',this)">🌍 Eropa</button><button onclick="show(\'reports\',this)">📊 Statistik</button><button onclick="show(\'aiworld\',this)">🤖 Manajer AI</button>');
 }
 var css=document.createElement('style');css.textContent='.nav{grid-template-columns:repeat(4,minmax(0,1fr))}.nav button{min-height:42px;font-weight:700}.panel{box-shadow:0 5px 18px #0002}.btn{cursor:pointer;transition:filter .15s,transform .15s}.btn:active{transform:scale(.985)}.select,input.select{margin:5px 0 10px}.panel h3{margin-top:2px}.stat{align-items:center}.player{border-radius:8px}.badge{white-space:nowrap}.hero{box-shadow:inset 0 0 0 1px #6caa8755}@media(min-width:700px){body{padding:18px}.nav{grid-template-columns:repeat(7,minmax(0,1fr))}.cols{gap:12px}}';document.head.appendChild(css);
 
-render=render;window.render=render;window.update=update;window.train=runTraining;window.renewContract=openNegotiation;window.searchMarket=searchMarket;window.offerTransfer=function(i){var p=S.market&&S.market[i];if(p&&p.freeAgent){signFree(i);return}B.offer(i)};
+render=render;window.render=render;window.update=update;chooseClub=chooseNewCareer;window.chooseClub=chooseNewCareer;window.train=runTraining;window.renewContract=openNegotiation;window.searchMarket=searchMarket;window.offerTransfer=function(i){var p=S.market&&S.market[i];if(p&&p.freeAgent){signFree(i);return}B.offer(i)};
 marketDraw=drawMarket;processClubWeek=processWeek;recordFixtureResult=record;finishSeason=finish;matchTactics=tacticsFor;matchSideStrength=teamStrengthWithTactics;advanceMatch=advance;renderMatch=matchRender;applyLiveResult=apply;
 window.openNegotiation=openNegotiation;window.submitContractOffer=submitContractOffer;window.cancelNegotiation=cancelNegotiation;window.setTrainingPlan=setTrainingPlan;window.signAcademyProspect=signAcademyProspect;window.setAdvancedTactic=setTactic;window.setPlayerRole=setRole;window.markNewsRead=markNews;window.markAllNewsRead=markAllNews;window.acceptAIPlayerOffer=acceptOffer;window.rejectAIPlayerOffer=rejectOffer;window.loanPlayer=loan;window.signFreeAgent=signFree;window.playEuropeMatch=playEuropeMatch;
+
+window.togglePlayerAt=function(i){var p=S.players[i];if(p&&window.toggle)window.toggle(p.id)};
+window.negotiatePlayerAt=function(i){var p=S.players[i];if(p)openNegotiation(p.id)};
+window.sellPlayerAt=function(i){var p=S.players[i];if(p&&window.sellPlayer)window.sellPlayer(p.id)};
+
 window.searchMarket=searchMarket;window.marketDraw=drawMarket;
 var styleButtons=document.createElement('style');styleButtons.textContent=''; 
 ensure();initUI();
