@@ -27,4 +27,8 @@ function rename(){let n=prompt('Nama klub baru:',state.club);if(n&&n.trim()){sta
 function refreshMarket(charge=true){if(charge){if(state.money<25000){note('Dana tidak cukup.');return}state.money-=25000}state.market=Array.from({length:4},(_,i)=>({id:Date.now()+i,name:names[Math.floor(Math.random()*names.length)]+' '+['Junior','Putra','Santoso','Wijaya','Pratama'][Math.floor(Math.random()*5)],pos:['GK','DF','MF','FW'][Math.floor(Math.random()*4)],ovr:48+Math.floor(Math.random()*25),age:18+Math.floor(Math.random()*10),price:Math.floor(100000+Math.random()*500000)}));let el=document.getElementById('market');if(el)el.innerHTML=state.market.map((p,i)=>'<div class="player"><div><b>'+p.name+'</b> <span class="tag">'+p.pos+'</span><div class="muted small">Usia '+p.age+'</div></div><b>'+p.ovr+'</b><button class="btn" style="width:auto" onclick="buy('+i+')">Rp '+p.price.toLocaleString('id')+'</button></div>').join('');update()}
 function buy(i){let p=state.market[i];if(!p||state.money<p.price){note('Dana klub tidak cukup.');return}if(state.players.length>=25){note('Skuad sudah mencapai 25 pemain.');return}state.money-=p.price;state.players.push({...p,id:Date.now(),fitness:100,morale:70,starter:false});state.market.splice(i,1);renderView('market');note(p.name+' berhasil direkrut!')}
 load();if(!state)state=fresh();update();renderView('home');setInterval(save,20000);
-</script></body></html>
+</script>
+<script>
+window.addEventListener('load',()=>{let b=document.createElement('button');b.className='btn alt';b.textContent='🏆 Liga & Klasemen';b.onclick=()=>{let box=document.createElement('div');box.className='panel';box.innerHTML='<h3>🏆 Liga Isekai</h3><p>Versi berikutnya sedang disiapkan: jadwal penuh, rival AI dan klasemen otomatis.</p><button class=btn onclick="this.parentElement.remove()">Tutup</button>';document.querySelector('main')?.appendChild(box)};document.querySelector('.tabs')?.appendChild(b)});
+</script>
+</body></html>
