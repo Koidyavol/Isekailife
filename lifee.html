@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#10131d">
+<title>Lifee — Simulasi Kehidupan</title>
+<style>
+:root{color-scheme:dark;--bg:#10131d;--panel:#191f2e;--panel2:#20283a;--line:#303b52;--text:#f1f4fb;--muted:#9ba8bf;--accent:#8b7cff;--green:#5cd6a0;--yellow:#ffd16f;--red:#ff7d88}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#28244d 0,#10131d 52%);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+button,input,select{font:inherit}button{cursor:pointer}.wrap{max-width:860px;margin:0 auto;padding:12px 13px 40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 2px 14px}.brand{font-weight:950;font-size:22px;letter-spacing:.5px}.brand span{color:var(--accent)}.sub{font-size:12px;color:var(--muted)}.head-actions{display:flex;gap:7px}
+.btn{border:1px solid transparent;border-radius:12px;background:var(--accent);color:white;font-weight:800;padding:11px 14px;min-height:42px;box-shadow:0 5px 16px #0002}.btn:active{transform:scale(.98)}.btn.secondary{background:var(--panel2);border-color:var(--line);color:var(--text);box-shadow:none}.btn.soft{background:#2c2850;border-color:#514a86;color:#ded9ff;box-shadow:none}.btn.good{background:#236c55;color:#e6fff5}.btn.warn{background:#654b28;color:#ffe8b7}.btn.danger{background:#633843;color:#ffe4e8}.btn:disabled{opacity:.38;cursor:not-allowed;transform:none}
+.card{background:linear-gradient(145deg,#1b2232,#171d2a);border:1px solid var(--line);border-radius:17px;padding:15px;margin:10px 0;box-shadow:0 8px 25px #0002}.hero{background:linear-gradient(120deg,#352c6b,#252a50 55%,#1d3d47);border:1px solid #57518c;border-radius:19px;padding:18px;margin-bottom:10px;position:relative;overflow:hidden}.hero:after{content:"✦";position:absolute;right:18px;top:4px;font-size:72px;color:#fff1}.hero h1{font-size:25px;line-height:1.15;margin:5px 0}.hero p{margin:5px 0;color:#d3d2ed}.eyebrow{font-size:11px;letter-spacing:1.4px;font-weight:900;text-transform:uppercase;color:#c6c0ff}
+.flex{display:flex;align-items:center;justify-content:space-between;gap:10px}.row{display:flex;gap:8px;flex-wrap:wrap}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}.stat{background:#121825;border:1px solid #2b354a;border-radius:12px;padding:9px 8px;min-width:0}.stat .n{font-size:19px;font-weight:900}.stat .l{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.45px}.meter{height:6px;border-radius:9px;background:#30384b;overflow:hidden;margin-top:5px}.meter i{display:block;height:100%;border-radius:9px;background:var(--green)}.money{color:#9bebc2;font-weight:900}.muted{color:var(--muted)}.tiny{font-size:12px}.section-title{font-weight:900;font-size:16px;margin:0 0 9px}.nav{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}.nav::-webkit-scrollbar{display:none}.nav button{flex:0 0 auto;background:#1b2231;color:#bac5d9;border:1px solid var(--line);border-radius:11px;padding:9px 12px;font-weight:750;font-size:13px}.nav button.active{background:#4a427e;border-color:#8175d4;color:white}
+.item{padding:11px 0;border-bottom:1px solid #2b3548}.item:last-child{border:0}.pill{font-size:11px;border:1px solid #45516a;border-radius:20px;padding:3px 8px;color:#bdc8dc;white-space:nowrap}.pill.purple{border-color:#635b9b;background:#312d54;color:#d6d0ff}.pill.green{border-color:#387c66;background:#1d4338;color:#a9f2d2}
+.event{background:linear-gradient(140deg,#30294e,#202a3b);border:1px solid #62568f;border-radius:15px;padding:14px;margin:12px 0}.event h3{margin:3px 0 7px;font-size:17px}.choice{display:block;text-align:left;width:100%;margin:7px 0;background:#242c40;border:1px solid #414e68;color:var(--text);border-radius:11px;padding:11px}.choice small{display:block;color:var(--muted);margin-top:3px}
+.person{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #2a3448}.avatar{width:42px;height:42px;flex:0 0 42px;border-radius:13px;background:linear-gradient(135deg,#6356a6,#315b65);display:grid;place-items:center;font-size:21px}.person .info{min-width:0;flex:1}.person b{display:block}.person small{color:var(--muted)}
+.feed{border-left:2px solid #5a518c;padding:2px 0 2px 13px;margin:11px 0}.feed-entry{position:relative;margin:0 0 13px}.feed-entry:before{content:"";position:absolute;width:7px;height:7px;background:#a39aff;border-radius:50%;left:-18px;top:6px}
+.empty{text-align:center;padding:24px;color:var(--muted)}.barline{height:1px;background:var(--line);margin:12px 0}.label{font-size:12px;color:var(--muted);display:block;margin:0 0 5px}.field{width:100%;background:#111724;border:1px solid #3a465e;color:var(--text);border-radius:11px;padding:12px;outline:none}.field:focus{border-color:#9286ff}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.wide{grid-column:1/-1}.notice{background:#20283a;border:1px solid #36435a;border-radius:12px;padding:11px;color:#c5d0e4;font-size:13px}.overlay{position:fixed;inset:0;background:#080a12eF;z-index:5;display:none;align-items:center;justify-content:center;padding:16px;overflow:auto}.setup{max-width:490px;width:100%;max-height:95vh;overflow:auto;background:#171d2b;border:1px solid #514a7f;border-radius:21px;padding:19px;box-shadow:0 20px 80px #0009}.setup h1{font-size:26px;margin:4px 0}.setup p{color:var(--muted);margin:5px 0 15px}
+footer{text-align:center;color:#69758a;font-size:11px;padding:17px 4px 4px}
+@media(max-width:560px){.wrap{padding:8px 10px 30px}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.hero h1{font-size:22px}.grid{grid-template-columns:1fr}.formgrid{grid-template-columns:1fr}.wide{grid-column:auto}.card{padding:13px}.brand{font-size:20px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div><div class="brand">life<span>e</span> <span style="font-size:10px;color:#aab4ca;letter-spacing:1px">LIFE SIMULATOR</span></div><div class="sub">Satu kehidupan. Banyak kemungkinan.</div></div>
+ <div class="head-actions"><button class="btn secondary" data-action="save" title="Simpan">💾</button><button class="btn secondary" data-action="restart" title="Mulai baru">↻</button></div>
+</header>
+<main id="app" style="display:none">
+ <div class="hero">
+  <div class="eyebrow" id="heroStage">PERJALANAN HIDUP</div>
+  <div class="flex" style="align-items:flex-start"><div><h1 id="heroName">—</h1><p id="heroMeta">—</p></div><div style="text-align:right"><div class="eyebrow">USIA</div><div style="font-size:29px;font-weight:950" id="heroAge">0</div><div class="tiny">tahun</div></div></div>
+  <div class="flex" style="margin-top:9px"><span class="pill purple" id="heroCountry">Indonesia</span><span class="money" id="heroMoney">Rp0</span></div>
+ </div>
+ <div class="stats" id="stats"></div>
+ <nav class="nav" id="nav">
+  <button class="active" data-tab="home">🏠 Hidup</button><button data-tab="activity">✨ Aktivitas</button><button data-tab="school">📚 Pendidikan</button><button data-tab="career">💼 Karier</button><button data-tab="people">👥 Hubungan</button><button data-tab="history">📖 Riwayat</button>
+ </nav>
+ <section id="view"></section>
+</main>
+<div id="welcome" class="card" style="display:none;text-align:center;padding:26px 18px">
+ <div style="font-size:42px">🌱</div><h2 style="margin:8px 0">Hidupmu dimulai di sini</h2><p class="muted">Buat karakter dan jalani hidup dari awal. Pilihanmu akan membentuk cerita.</p><button class="btn" data-action="new">Buat kehidupan baru</button>
+</div>
+<footer>Lifee • Simulasi kehidupan berbasis pilihan</footer>
+</div>
+
+<div class="overlay" id="setup">
+ <div class="setup">
+  <div class="eyebrow">NEW LIFE</div><h1>Mulai perjalananmu 🌱</h1><p>Kenali dirimu, lalu lihat ke mana kehidupan membawamu.</p>
+  <div class="formgrid">
+   <div class="wide"><label class="label" for="playerName">Nama karakter</label><input class="field" id="playerName" maxlength="24" placeholder="Kosongkan untuk nama acak"></div>
+   <div><label class="label" for="playerGender">Jenis kelamin</label><select class="field" id="playerGender"><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option><option value="Non-biner">Non-biner</option></select></div>
+   <div><label class="label" for="playerCountry">Negara</label><select class="field" id="playerCountry"><option>Indonesia</option><option>Jepang</option><option>Inggris</option><option>Amerika Serikat</option><option>Australia</option></select></div>
+  </div>
+  <div class="notice" style="margin:13px 0">Kamu memulai hidup sebagai bayi. Orang tua akan merawat dan mendukung kebutuhanmu sampai kamu cukup dewasa.</div>
+  <button class="btn" style="width:100%" data-action="create">Mulai hidup baru</button>
+  <button class="btn secondary" style="width:100%;margin-top:7px" data-action="closeSetup">Kembali</button>
+ </div>
+</div>
+<div id="toast" style="position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#303052;border:1px solid #7168aa;color:white;border-radius:12px;padding:10px 15px;display:none;z-index:10;box-shadow:0 8px 28px #0008;max-width:90%;text-align:center"></div>
+
+<script>
+'use strict';
+const SAVE_KEY='lifee_save_v1';
+const FIRST_M=['Ari','Bima','Dafa','Raka','Naufal','Rafi','Dimas','Reza','Fajar','Rizky','Arga','Dio','Kevin','Reno','Alif','Rangga','Yusuf','Bayu','Niko','Farhan'];
+const FIRST_F=['Alya','Nadia','Nisa','Putri','Dinda','Salsa','Zahra','Citra','Ayu','Maya','Nabila','Tania','Kirana','Rani','Vina','Aurel','Laras','Intan','Dewi','Sofia'];
+const LAST=['Pratama','Wijaya','Saputra','Ramadhan','Permata','Lestari','Putra','Ananda','Kusuma','Mahendra','Sari','Wibowo','Nugraha','Hidayat'];
+const JOBS=[
+ {id:'helper',name:'Asisten toko',min:18,edu:0,salary:24000000,desc:'Membantu operasional toko.'},
+ {id:'barista',name:'Barista kafe',min:18,edu:0,salary:30000000,desc:'Melayani pelanggan dan meracik minuman.'},
+ {id:'admin',name:'Staf administrasi',min:18,edu:1,salary:42000000,desc:'Mengatur dokumen dan pekerjaan kantor.'},
+ {id:'designer',name:'Desainer junior',min:18,edu:1,int:55,salary:60000000,desc:'Membuat materi visual.'},
+ {id:'programmer',name:'Programmer',min:20,edu:2,int:65,salary:105000000,desc:'Mengembangkan aplikasi dan perangkat lunak.'},
+ {id:'teacher',name:'Guru',min:21,edu:2,int:65,salary:78000000,desc:'Membantu orang lain belajar.'},
+ {id:'engineer',name:'Insinyur',min:22,edu:2,int:72,salary:120000000,desc:'Mengerjakan solusi teknis.'},
+ {id:'doctor',name:'Dokter',min:25,edu:3,int:82,salary:180000000,desc:'Profesi kesehatan dengan pendidikan panjang.'}
+];
+const fmt=n=>'Rp'+Math.round(n||0).toLocaleString('id-ID');
+const clamp=(n,min=0,max=100)=>Math.max(min,Math.min(max,Math.round(n)));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const rand=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let G=null,tab='home',toastTimer=null;
+
+function randomName(gender){return pick(gender==='Perempuan'?FIRST_F:FIRST_M)+' '+pick(LAST)}
+function makePerson(name,role,relation){return {name,role,relation:relation||70}}
+function addLog(text){G.log.unshift({age:G.age,text});G.log=G.log.slice(0,60)}
+function saveGame(silent){if(!G)return;try{localStorage.setItem(SAVE_KEY,JSON.stringify(G));if(!silent)notify('Progres tersimpan di perangkat ini.')}catch(e){notify('Penyimpanan gagal: ruang browser mungkin penuh.')} }
+function notify(msg){const el=document.getElementById('toast');el.textContent=msg;el.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.display='none',2300)}
+function stage(){if(G.age<3)return 'Masa balita';if(G.age<6)return 'Masa kanak-kanak';if(G.age<13)return 'Sekolah dasar';if(G.age<16)return 'Remaja';if(G.age<19)return 'Sekolah menengah';if(G.age<23&&G.college)return 'Masa kuliah';if(G.age<30)return 'Masa dewasa muda';if(G.age<60)return 'Masa dewasa';return 'Masa senior'}
+function createLife(){
+ const gender=document.getElementById('playerGender').value,country=document.getElementById('playerCountry').value;
+ const name=document.getElementById('playerName').value.trim()||randomName(gender);
+ const wealth=rand(2500000,14000000);
+ G={version:1,name,gender,country,age:0,health:rand(82,98),happiness:rand(65,90),intelligence:rand(35,65),appearance:rand(40,85),confidence:rand(35,70),discipline:rand(30,65),money:rand(100000,600000),parents:[makePerson(randomName('Laki-laki'),'Ayah',82),makePerson(randomName('Perempuan'),'Ibu',86)],familyWealth:wealth,school:0,grade:0,gradeLabel:'Belum sekolah',college:false,collegeYear:0,degree:0,job:null,careerYears:0,friends:[],partner:null,actionUsed:false,actionLabel:'Belum ada',pendingEvent:null,eventHistory:[],log:[],lifeEnded:false,achievements:[]};
+ addLog('Kamu lahir di '+country+'. Orang tuamu menyambutmu dengan penuh harapan.');
+ addLog('Keluargamu memiliki kondisi ekonomi '+(wealth>10000000?'cukup mapan':'sederhana')+'. Orang tuamu akan memenuhi kebutuhanmu.');
+ document.getElementById('setup').style.display='none';document.getElementById('welcome').style.display='none';document.getElementById('app').style.display='block';tab='home';saveGame(true);render();notify('Kehidupan baru dimulai!');
+}
+function loadSaved(){
+ try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return false;const s=JSON.parse(raw);if(!s||!s.name||!Array.isArray(s.log))return false;G=s;return true}catch(e){return false}
+}
+function startScreen(){
+ const has=loadSaved();document.getElementById('app').style.display=has?'block':'none';document.getElementById('welcome').style.display=has?'none':'block';if(has)render();
+}
+function openSetup(){document.getElementById('setup').style.display='flex'}
+function closeSetup(){document.getElementById('setup').style.display='none'}
+function render(){
+ if(!G)return;
+ document.getElementById('heroStage').textContent=stage().toUpperCase();
+ document.getElementById('heroName').textContent=G.name;
+ document.getElementById('heroMeta').textContent=G.gender+' • '+(G.job?G.job.name:G.college?'Mahasiswa':'Warga '+G.country);
+ document.getElementById('heroAge').textContent=G.age;
+ document.getElementById('heroCountry').textContent='📍 '+G.country;
+ document.getElementById('heroMoney').textContent=fmt(G.money);
+ const statData=[['Kesehatan',G.health,'💚'],['Kebahagiaan',G.happiness,'😊'],['Kecerdasan',G.intelligence,'🧠'],['Penampilan',G.appearance,'✨'],['Percaya diri',G.confidence,'💪']];
+ document.getElementById('stats').innerHTML=statData.map(x=>'<div class="stat"><div class="l">'+x[2]+' '+x[0]+'</div><div class="n">'+x[1]+'</div><div class="meter"><i style="width:'+x[1]+'%"></i></div></div>').join('');
+ document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+ const v=document.getElementById('view');v.innerHTML=tab==='home'?homeHTML():tab==='activity'?activityHTML():tab==='school'?schoolHTML():tab==='career'?careerHTML():tab==='people'?peopleHTML():historyHTML();
+ saveGame(true);
+}
+function ageUp(){
+ if(!G||G.lifeEnded)return;if(G.pendingEvent){notify('Pilih salah satu keputusan pada kejadian tahun ini dulu.');return}
+ if(G.age>=100){G.lifeEnded=true;addLog('Perjalanan hidupmu mencapai usia 100 tahun.');render();return}
+ G.age++;G.actionUsed=false;G.actionLabel='Belum ada';G.careerYears=G.job?G.careerYears+1:G.careerYears;
+ // Kebutuhan dan dukungan keluarga
+ if(G.age<18){const allowance=rand(80000,220000)+Math.round(G.familyWealth/180);G.money+=allowance;G.health=clamp(G.health+rand(-1,2));}
+ else{
+  const living=G.age<23&&G.college?rand(7000000,11000000):rand(14000000,24000000);
+  if(G.job)G.money+=G.job.salary;G.money-=living;
+  if(G.money<-20000000)G.money=-20000000;
+  G.health=clamp(G.health+rand(-3,1));G.happiness=clamp(G.happiness+rand(-2,1));
+ }
+ if(G.age===6){G.school=1;G.grade=1;G.gradeLabel='Kelas 1 SD';addLog('Kamu mulai masuk sekolah dasar.');if(G.friends.length===0)G.friends=[makePerson(randomName('Perempuan'),'Teman sekolah',rand(35,60)),makePerson(randomName('Laki-laki'),'Teman sekolah',rand(35,60)),makePerson(randomName('Perempuan'),'Teman sekolah',rand(35,60))];}
+ if(G.age===13){G.school=2;G.grade=1;G.gradeLabel='Kelas 1 SMP';addLog('Kamu memasuki masa sekolah menengah pertama.');}
+ if(G.age===16){G.school=3;G.grade=1;G.gradeLabel='Kelas 1 SMA';addLog('Kamu mulai bersekolah di SMA.');}
+ if(G.age===18){G.school=4;G.grade=0;G.gradeLabel='Lulus SMA';addLog('Selamat! Kamu menyelesaikan pendidikan sekolah menengah.');}
+ if(G.college&&G.age>=18&&G.age<=21){G.collegeYear=G.age-17;if(G.collegeYear===3){G.degree=2;G.college=false;G.gradeLabel='Sarjana';addLog('Kamu lulus kuliah dan memperoleh gelar sarjana.');}}
+ if(G.age===18)addLog('Kamu sudah dewasa. Sekarang kamu bisa menentukan arah hidup sendiri.');
+ if(G.age===60)addLog('Kamu memasuki masa senior. Jaga kesehatan dan nikmati hasil perjalananmu.');
+ const ev=makeEvent();G.pendingEvent=ev;tab='home';addLog('Kejadian: '+ev.title);render();
+}
+function makeEvent(){
+ let pool=[];
+ if(G.age<=5)pool=[
+  ['Hari bermain','Orang tuamu mengajakmu menghabiskan waktu bersama.',['Ikut bermain','Istirahat bersama'],[{stats:{happiness:8,health:2},parent:4},{stats:{health:5,happiness:4},parent:3}]],
+  ['Kunjungan keluarga','Kerabat datang berkunjung dan membawa suasana hangat.',['Sambut dengan ceria','Tetap dekat orang tua'],[{stats:{happiness:7,confidence:2},parent:3},{stats:{happiness:4,health:2},parent:4}]],
+  ['Mainan baru','Orang tuamu mempertimbangkan membelikan mainan baru.',['Pilih buku cerita','Pilih mainan kreatif'],[{stats:{intelligence:3,happiness:4},money:-50000},{stats:{happiness:7,confidence:2},money:-80000}]]
+ ];
+ else if(G.age<18)pool=[
+  ['Tugas sekolah','Kamu mendapat tugas yang cukup menantang.',['Kerjakan dengan tekun','Minta bantuan guru'],[{stats:{intelligence:5,discipline:4,happiness:-2}},{stats:{intelligence:3,confidence:2,happiness:1}}]],
+  ['Teman baru','Seseorang di sekolah ingin mengenalmu.',['Ajak berteman','Sapa dengan ramah'],[{stats:{happiness:5,confidence:3},friend:8},{stats:{confidence:2},friend:5}]],
+  ['Lomba sekolah','Sekolah mengadakan perlombaan antarkelas.',['Ikut lomba','Bantu teman sebagai pendukung'],[{stats:{confidence:5,discipline:2},happiness:4},{stats:{happiness:5},friend:5}]],
+  ['Waktu luang','Kamu punya waktu luang setelah pulang sekolah.',['Membaca sesuatu yang baru','Bermain bersama teman'],[{stats:{intelligence:4,discipline:2,happiness:1}},{stats:{happiness:7,confidence:2}}]],
+  ['Uang saku','Orang tuamu memberi uang saku tambahan.',['Simpan sebagian','Gunakan untuk kebutuhan kecil'],[{money:150000,stats:{discipline:3}},{money:50000,stats:{happiness:4}}]]
+ ];
+ else pool=[
+  ['Kesempatan baru','Ada kesempatan untuk mengembangkan kemampuanmu.',['Ambil tantangan','Pilih langkah yang aman'],[{stats:{confidence:5,discipline:3},money:rand(1000000,3000000)},{stats:{happiness:3,health:2},money:300000}]],
+  ['Reuni teman','Teman lama mengajakmu berkumpul.',['Datang dan bersosialisasi','Istirahat di rumah'],[{stats:{happiness:7,confidence:3},friend:6},{stats:{health:4,happiness:2}}]],
+  ['Pengeluaran tak terduga','Ada kebutuhan mendadak yang harus dibayar.',['Bayar dari tabungan','Cari alternatif hemat'],[{money:-rand(500000,2500000),stats:{happiness:-1}},{money:-rand(100000,700000),stats:{discipline:2}}]],
+  ['Ide pekerjaan sampingan','Kamu menemukan peluang kecil untuk memperoleh pengalaman.',['Coba kerjakan','Fokus pada kehidupan pribadi'],[{money:rand(500000,1800000),stats:{discipline:3,confidence:2,happiness:-1}},{stats:{happiness:4,health:2}}]],
+  ['Kabar baik','Seseorang memuji hasil usahamu.',['Terima dengan rendah hati','Jadikan motivasi'],[{stats:{happiness:6,confidence:2}},{stats:{confidence:5,discipline:2}}]]
+ ];
+ const available=pool.filter(p=>!G.eventHistory.includes(G.age+':'+p[0]));const chosen=pick(available.length?available:pool);G.eventHistory.push(G.age+':'+chosen[0]);
+ return {title:chosen[0],text:chosen[1],choices:chosen[2].map((label,i)=>({label,effect:chosen[3][i]}))};
+}
+function chooseEvent(i){
+ if(!G||!G.pendingEvent)return;const choice=G.pendingEvent.choices[i];if(!choice)return;const e=choice.effect||{};
+ Object.entries(e.stats||{}).forEach(([k,v])=>{if(k in G)G[k]=clamp(G[k]+v)});
+ if(e.money)G.money+=e.money;
+ if(e.parent)G.parents.forEach(p=>p.relation=clamp(p.relation+e.parent));
+ if(e.friend&&G.friends.length){const f=pick(G.friends);f.relation=clamp(f.relation+e.friend)}
+ addLog('Keputusanmu: '+choice.label+'. '+(e.money?((e.money>0?'Menerima ':'Mengeluarkan ')+fmt(Math.abs(e.money))):''));
+ G.pendingEvent=null;render();notify('Keputusan dicatat.');
+}
+function useAction(label){if(G.actionUsed){notify('Aktivitas tahun ini sudah digunakan. Naikkan usia untuk giliran berikutnya.');return false}if(G.pendingEvent){notify('Selesaikan kejadian tahun ini terlebih dahulu.');return false}G.actionUsed=true;G.actionLabel=label;return true}
+function doActivity(kind,target){
+ if(!G)return;
+ if(kind==='study'){
+  if(G.age<6||G.age>18){notify('Kamu tidak sedang berada di usia sekolah.');return}
+  if(!useAction('Belajar'))return;G.intelligence=clamp(G.intelligence+rand(3,6));G.discipline=clamp(G.discipline+rand(2,4));G.happiness=clamp(G.happiness-1);addLog('Kamu belajar dengan tekun dan meningkatkan pengetahuanmu.');
+ }else if(kind==='play'){
+  if(G.age>17){notify('Aktivitas ini tersedia saat masa anak-anak dan remaja.');return}
+  if(!useAction('Bermain'))return;G.happiness=clamp(G.happiness+rand(5,9));G.health=clamp(G.health+rand(1,3));addLog('Kamu meluangkan waktu untuk bermain dan bersantai.');
+ }else if(kind==='exercise'){
+  if(G.age<5){notify('Kamu masih terlalu kecil untuk latihan ini.');return}
+  if(!useAction('Olahraga'))return;G.health=clamp(G.health+rand(4,7));G.discipline=clamp(G.discipline+2);G.happiness=clamp(G.happiness+2);addLog('Kamu berolahraga dan menjaga kebugaran.');
+ }else if(kind==='read'){
+  if(!useAction('Membaca'))return;G.intelligence=clamp(G.intelligence+rand(2,5));G.confidence=clamp(G.confidence+1);addLog('Kamu membaca buku dan menambah wawasan.');
+ }else if(kind==='family'){
+  if(!useAction('Waktu bersama keluarga'))return;G.parents.forEach(p=>p.relation=clamp(p.relation+rand(4,7)));G.happiness=clamp(G.happiness+5);addLog('Kamu menghabiskan waktu berkualitas bersama keluarga.');
+ }else if(kind==='friend'){
+  if(!G.friends.length){notify('Kamu belum punya teman.');return}
+  if(!useAction('Bersosialisasi'))return;const f=G.friends.find(x=>x.name===target)||pick(G.friends);f.relation=clamp(f.relation+rand(5,9));G.happiness=clamp(G.happiness+3);G.confidence=clamp(G.confidence+1);addLog('Kamu mengobrol dan menghabiskan waktu bersama '+f.name+'.');
+ }else if(kind==='parttime'){
+  if(G.age<15||G.age>17){notify('Pekerjaan paruh waktu tersedia mulai usia 15 tahun.');return}
+  if(!useAction('Kerja paruh waktu'))return;const pay=rand(700000,1500000);G.money+=pay;G.discipline=clamp(G.discipline+3);G.happiness=clamp(G.happiness-2);addLog('Kamu menyelesaikan pekerjaan paruh waktu dan mendapat '+fmt(pay)+'.');
+ }else if(kind==='rest'){
+  if(!useAction('Istirahat'))return;G.health=clamp(G.health+rand(5,9));G.happiness=clamp(G.happiness+3);addLog('Kamu memilih beristirahat untuk memulihkan energi.');
+ }
+ render();notify('Aktivitas selesai.'); 
+}
+function schoolHTML(){
+ const age=G.age;let status=age<6?'Belum memasuki usia sekolah':age<=12?'Sekolah dasar':age<=15?'Sekolah menengah pertama':age<=18?'Sekolah menengah atas':G.degree?'Lulus perguruan tinggi':G.college?'Sedang kuliah':'Pendidikan menengah selesai';
+ return '<div class="card"><div class="flex"><h2 class="section-title">Pendidikan</h2><span class="pill purple">'+esc(status)+'</span></div><div class="item"><div class="muted tiny">Tahap pendidikan</div><b>'+esc(G.gradeLabel)+'</b><p class="muted tiny">'+(age<6?'Sekolah dasar dimulai saat kamu berusia 6 tahun.':age<=18?'Belajar secara teratur dapat meningkatkan kecerdasan dan kedisiplinan.':G.college?'Kamu sedang menjalani pendidikan tinggi.':'Kamu bisa memilih kuliah untuk membuka lebih banyak jalur karier.')+'</p></div><div class="row" style="margin-top:10px">'+(age>=6&&age<=18?'<button class="btn" data-action="activity" data-kind="study" '+(G.actionUsed?'disabled':'')+'>📖 Belajar tahun ini</button>':'')+(age>=18&&!G.college&&!G.degree?'<button class="btn soft" data-action="college">🎓 Daftar kuliah • Rp8.000.000/tahun</button>':'')+'</div><div class="notice" style="margin-top:12px">Pendidikan yang lebih tinggi membuka pilihan pekerjaan dengan gaji dan persyaratan berbeda.</div></div>';
+}
+function activityHTML(){
+ const buttons=[];
+ if(G.age<18)buttons.push(['play','🎮 Bermain','Menambah kebahagiaan dan menjaga suasana hati.']);
+ if(G.age>=5)buttons.push(['exercise','🏃 Olahraga','Meningkatkan kesehatan dan disiplin.']);
+ buttons.push(['read','📚 Membaca','Meningkatkan kecerdasan dan wawasan.']);
+ buttons.push(['family','🏡 Waktu bersama keluarga','Mempererat hubungan dengan orang tua.']);
+ if(G.friends.length)buttons.push(['friend','💬 Bersosialisasi','Menguatkan hubungan dengan salah satu teman.']);
+ if(G.age>=15&&G.age<18)buttons.push(['parttime','🧾 Kerja paruh waktu','Mendapat penghasilan dan pengalaman.']);
+ buttons.push(['rest','🛌 Istirahat','Memulihkan kesehatan dan kebahagiaan.']);
+ return '<div class="card"><div class="flex"><h2 class="section-title">Aktivitas tahunan</h2><span class="pill '+(G.actionUsed?'':'green')+'">'+(G.actionUsed?'Sudah digunakan':'1 aktivitas tersedia')+'</span></div><p class="muted tiny">Pilih satu kegiatan untuk tahun ini. Aktivitas tidak bisa diulang terus-menerus dalam satu giliran.</p>'+buttons.map(b=>'<div class="item flex"><div style="flex:1"><b>'+b[1]+'</b><div class="muted tiny">'+b[2]+'</div></div><button class="btn secondary" data-action="activity" data-kind="'+b[0]+'" '+(G.actionUsed||G.pendingEvent?'disabled':'')+'>Pilih</button></div>').join('')+'</div>';
+}
+function careerHTML(){
+ let html='<div class="card"><div class="flex"><h2 class="section-title">Karier dan keuangan</h2><span class="money">'+fmt(G.money)+'</span></div>';
+ html+=G.job?'<div class="notice"><b>'+esc(G.job.name)+'</b><br>Gaji tahunan: '+fmt(G.job.salary)+'<br><span class="tiny">Lama bekerja: '+G.careerYears+' tahun</span></div><p class="muted tiny">Gaji diterima setiap kali kamu menaikkan usia.</p>':'<p class="muted">Kamu belum memiliki pekerjaan tetap.</p>';
+ if(G.age<18)html+='<div class="notice">Orang tua masih menanggung kebutuhan utamamu. Pekerjaan paruh waktu tersedia mulai usia 15 tahun melalui menu Aktivitas.</div>';
+ else{
+  html+='<h3 class="section-title" style="margin-top:17px">Lowongan yang sesuai</h3>';
+  const elig=JOBS.filter(j=>G.age>=j.min&&G.degree>=j.edu&&G.intelligence>=(j.int||0));
+  html+=elig.length?elig.map(j=>'<div class="item flex"><div style="flex:1"><b>'+j.name+'</b><div class="muted tiny">'+j.desc+'</div><div class="tiny money">'+fmt(j.salary)+'/tahun</div></div><button class="btn secondary" data-action="job" data-job="'+j.id+'" '+(G.actionUsed?'disabled':'')+'>'+(G.job&&G.job.id===j.id?'Dipilih':'Lamar')+'</button></div>').join(''):'<div class="empty">Belum ada lowongan yang memenuhi syaratmu. Pertimbangkan pendidikan atau tingkatkan kecerdasan.</div>';
+ }
+ html+='<div class="barline"></div><div class="tiny muted">Biaya hidup tahunan akan otomatis dipotong setelah usia 18 tahun. Pastikan penghasilan dan tabunganmu cukup.</div></div>';return html;
+}
+function peopleHTML(){
+ let html='<div class="card"><h2 class="section-title">Keluarga</h2>';
+ html+=G.parents.map((p,i)=>'<div class="person"><div class="avatar">'+(i?'👩':'👨')+'</div><div class="info"><b>'+esc(p.name)+'</b><small>'+p.role+' • Kedekatan '+p.relation+'/100</small><div class="meter"><i style="width:'+p.relation+'%"></i></div></div></div>').join('');
+ html+='<div class="barline"></div><h2 class="section-title">Teman</h2>';
+ html+=G.friends.length?G.friends.map((f,i)=>'<div class="person"><div class="avatar">'+(i%2?'🧑':'👩‍🎓')+'</div><div class="info"><b>'+esc(f.name)+'</b><small>'+f.role+' • Kedekatan '+f.relation+'/100</small><div class="meter"><i style="width:'+f.relation+'%"></i></div></div><button class="btn secondary" data-action="activity" data-kind="friend" data-target="'+esc(f.name)+'" '+(G.actionUsed||G.pendingEvent?'disabled':'')+'>Sapa</button></div>').join(''):'<div class="empty">Teman akan kamu temui saat mulai sekolah.</div>';
+ html+='</div>';if(G.partner)html+='<div class="card"><b>Hubungan spesial</b><p>'+esc(G.partner)+'</p></div>';
+ html+='<div class="notice">Hubungan tumbuh melalui waktu dan pilihan yang kamu ambil. Satu interaksi sosial dihitung sebagai aktivitas tahun ini.</div>';return html;
+}
+function historyHTML(){
+ return '<div class="card"><div class="flex"><h2 class="section-title">Riwayat kehidupan</h2><span class="pill">'+G.log.length+' catatan</span></div><div class="feed">'+G.log.map(l=>'<div class="feed-entry"><b>Usia '+l.age+'</b><div class="muted tiny">'+esc(l.text)+'</div></div>').join('')+'</div></div>';
+}
+function homeHTML(){
+ let html='<div class="card"><div class="flex"><h2 class="section-title">Kehidupanmu</h2><span class="pill">'+esc(stage())+'</span></div><div class="grid"><div><div class="muted tiny">Pendidikan</div><b>'+esc(G.gradeLabel)+'</b></div><div><div class="muted tiny">Kegiatan tahun ini</div><b>'+(G.actionUsed?esc(G.actionLabel):'Belum digunakan')+'</b></div><div><div class="muted tiny">Orang tua</div><b>'+G.parents.map(p=>p.relation).join(' / ')+' kedekatan</b></div><div><div class="muted tiny">Teman</div><b>'+G.friends.length+' orang</b></div></div></div>';
+ if(G.pendingEvent){
+  html+='<div class="event"><div class="eyebrow">KEJADIAN • USIA '+G.age+'</div><h3>'+esc(G.pendingEvent.title)+'</h3><p>'+esc(G.pendingEvent.text)+'</p>'+G.pendingEvent.choices.map((c,i)=>'<button class="choice" data-action="event" data-choice="'+i+'">'+esc(c.label)+'<small>Pilih keputusan ini untuk melihat dampaknya.</small></button>').join('')+'</div>';
+ }else if(G.lifeEnded){
+  html+='<div class="event"><div class="eyebrow">AKHIR PERJALANAN</div><h3>Kisah hidup yang luar biasa</h3><p>Kamu telah menjalani perjalanan hingga usia '+G.age+' tahun. Setiap pilihan membentuk ceritamu.</p><button class="btn" data-action="restart">Mulai kehidupan baru</button></div>';
+ }else{
+  html+='<div class="card"><div class="eyebrow">GILIRAN BERIKUTNYA</div><h3 style="margin:5px 0">Apa yang terjadi selanjutnya?</h3><p class="muted tiny">Naikkan usia untuk menjalani satu tahun baru, menerima pemasukan atau biaya hidup, serta menghadapi kejadian baru.</p><button class="btn" style="width:100%" data-action="age">🎂 Tambah usia satu tahun</button>'+(G.actionUsed?'<div class="muted tiny" style="text-align:center;margin-top:8px">Aktivitas tahun ini sudah selesai. Kamu siap melanjutkan tahun berikutnya.</div>':'')+'</div>';
+ }
+ html+='<div class="card"><div class="flex"><h2 class="section-title">Catatan terbaru</h2><button class="btn secondary" data-tab="history">Lihat semua</button></div>'+(G.log.slice(0,3).map(l=>'<div class="item"><b class="tiny">Usia '+l.age+'</b><div class="muted tiny">'+esc(l.text)+'</div></div>').join('')||'<div class="empty">Belum ada catatan.</div>')+'</div>';
+ return html;
+}
+function applyJob(id){
+ const job=JOBS.find(j=>j.id===id);if(!job)return;if(G.age<job.min||G.degree<job.edu||G.intelligence<(job.int||0)){notify('Persyaratan pekerjaan belum terpenuhi.');return}if(!useAction('Melamar pekerjaan'))return;
+ const accepted=G.confidence>=45||Math.random()<.65;
+ if(accepted){G.job=job;G.careerYears=0;addLog('Kamu diterima bekerja sebagai '+job.name+'.');notify('Lamaran diterima!')}else{G.confidence=clamp(G.confidence+1);addLog('Lamaran kerja sebagai '+job.name+' belum berhasil.');notify('Lamaran belum berhasil. Coba lagi di tahun berikutnya.')}
+ render();
+}
+function enrollCollege(){
+ if(G.age<18||G.college||G.degree){notify('Kamu belum memenuhi syarat untuk mendaftar kuliah.');return}
+ if(G.money<8000000){notify('Tabungan belum cukup untuk biaya tahun pertama.');return}
+ if(!useAction('Mendaftar kuliah'))return;G.money-=8000000;G.college=true;G.collegeYear=1;G.gradeLabel='Kuliah tahun pertama';G.degree=1;G.intelligence=clamp(G.intelligence+2);addLog('Kamu mendaftar kuliah dan memulai pendidikan tinggi.');render();notify('Kamu resmi menjadi mahasiswa!');
+}
+function restart(){
+ if(G&&!confirm('Mulai kehidupan baru? Progres yang tersimpan akan diganti.'))return;
+ G=null;localStorage.removeItem(SAVE_KEY);document.getElementById('app').style.display='none';document.getElementById('welcome').style.display='block';openSetup();
+}
+document.addEventListener('click',e=>{
+ const tabBtn=e.target.closest('[data-tab]');if(tabBtn){tab=tabBtn.dataset.tab;render();return}
+ const b=e.target.closest('[data-action]');if(!b)return;
+ const a=b.dataset.action;
+ if(a==='new')openSetup();
+ else if(a==='closeSetup')closeSetup();
+ else if(a==='create')createLife();
+ else if(a==='save')saveGame(false);
+ else if(a==='restart')restart();
+ else if(a==='age')ageUp();
+ else if(a==='event')chooseEvent(Number(b.dataset.choice));
+ else if(a==='activity')doActivity(b.dataset.kind,b.dataset.target);
+ else if(a==='job')applyJob(b.dataset.job);
+ else if(a==='college')enrollCollege();
+});
+window.addEventListener('beforeunload',()=>saveGame(true));
+startScreen();
+</script>
+</body>
+</html>
