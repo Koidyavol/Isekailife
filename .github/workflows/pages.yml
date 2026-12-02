@@ -23,9 +23,10 @@ jobs:
           node <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('lifee.html', 'utf8');
-          const match = html.match(/<script>([\\s\\S]*?)<\\/script>/);
-          if (!match) throw new Error('lifee.html script tag is missing');
-          new Function(match[1]);
+          const start = html.indexOf('<script>');
+          const end = html.lastIndexOf('</script>');
+          if (start < 0 || end < start) throw new Error('lifee.html script tag is missing');
+          new Function(html.slice(start + 8, end));
           console.log('Lifee JavaScript syntax OK');
           NODE
       - uses: actions/configure-pages@v5
