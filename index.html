@@ -187,6 +187,22 @@ function matchTactics(side){let m=S.liveMatch,userSide=m.f.a===0?0:1;return side
 function matchSideStrength(side){let m=S.liveMatch,userSide=m.f.a===0?0:1;return (side===userSide?m.our:m.opp)+(side===0?1.4:0)}
 function simulatedGoals(attack,defense,homeBonus=0){let lambda=Math.max(.25,Math.min(3.2,1.25+(attack-defense+homeBonus)/24)),limit=Math.exp(-lambda),k=0,p=1;do{k++;p*=Math.random()}while(p>limit&&k<8);return k-1}
 function recordFixtureResult(f,x,y){if(!f||f.done)return;let home=S.league[f.a],away=S.league[f.b];f.done=true;f.homeGoals=x;f.awayGoals=y;home.p++;away.p++;home.gf+=x;home.ga+=y;away.gf+=y;away.ga+=x;if(x>y){home.w++;home.pts+=3;away.l++}else if(x===y){home.d++;home.pts++;away.d++;away.pts++}else{home.l++;away.w++;away.pts+=3}S.history.push(home.name+' '+x+'-'+y+' '+away.name);if(S.history.length>150)S.history=S.history.slice(-150)}
+function matchProbabilityProfile(tactics,defTactics,m,side,op){
+ var direct=['Langsung','Panjang'].includes(tactics.passing),short=tactics.passing==='Pendek';
+ var width=tactics.width==='Lebar'?.035:tactics.width==='Sempit'?.015:0;
+ var pressing=defTactics.pressing==='Ekstrem'?.07:defTactics.pressing==='Tinggi'?.035:defTactics.pressing==='Rendah'?-.02:0;
+ if(defTactics.style==='Pressing')pressing+=.025;
+ if(defTactics.counterPress&&m.transitionSide===side)pressing+=.05;
+ if(defTactics.defensiveLine==='Tinggi')pressing+=.018;
+ if(defTactics.defensiveLine==='Rendah')pressing-=.012;
+ var wasting=!!(tactics.timeWasting==='Sering'&&m.minute>=70&&m.score[side]>m.score[op]);
+ var wideLimit=Math.max(.015,Math.min(.14,.04+width+(direct?.012:short?-.008:0)));
+ var dribbleLimit=Math.max(.055,Math.min(.19,.09+width+(short?.012:direct?-.01:0)));
+ var pressLimit=Math.max(.08,Math.min(.30,.13+pressing));
+ var possessionLimit=Math.max(.42,Math.min(.82,.60+(tactics.style==='Penguasaan bola'?.07:0)+(short?.045:direct?-.045:0)+(wasting?.09:0)));
+ var shotLimit=Math.max(.12,Math.min(.24,.19+(direct?.018:short?-.012:0)-(wasting?.04:0)));
+ return {wideLimit:wideLimit,dribbleLimit:dribbleLimit,pressLimit:pressLimit,possessionLimit:possessionLimit,shotLimit:shotLimit,wasting:wasting,direct:direct};
+}
 function advanceMatch(){
  let m=S.liveMatch;if(!m||m.done)return;
  let target=Math.min(90,m.minute+1);
@@ -199,23 +215,23 @@ function advanceMatch(){
   let pick=(arr,roles)=>{let pool=arr.filter(p=>roles.includes(p.pos));if(!pool.length)pool=arr;return pool[Math.floor(Math.random()*pool.length)]||{name:'Pemain'}};
   let mid=pick(own,['MC','DM','AMC']),wing=pick(own,['AML','AMR','ML','MR']),striker=pick(own,['ST','AMC','AML','AMR']),def=pick(opp,['DC','DL','DR','DM']),keeper=pick(opp,['GK']),midStat=matchStat(side,mid),wingStat=matchStat(side,wing),strikerStat=matchStat(side,striker),defStat=matchStat(op,def),keeperStat=matchStat(op,keeper);
   let ballTo=(p,ps,teamSide=side)=>{let index=ps.indexOf(p),coords=matchPitchCoords(teamSide,index<0?8:index,teamSide);m.ball.x=coords.x+(Math.random()-.5)*4;m.ball.y=coords.y+(Math.random()-.5)*4};
-  let wideLimit=.04+(tactics.width==='Lebar'?.035:tactics.width==='Sempit'?.015:0);
-  let pressLimit=.13+(defTactics.style==='Pressing'?.055:0);
-  let possessionLimit=.60+(tactics.style==='Penguasaan bola'?.07:0);
+  let profile=matchProbabilityProfile(tactics,defTactics,m,side,op),wideLimit=profile.wideLimit,dribbleLimit=profile.dribbleLimit,pressLimit=profile.pressLimit,possessionLimit=profile.possessionLimit,shotLimit=profile.shotLimit;
   if(roll<wideLimit){
    m.stats[side].passes++;if(midStat){midStat.passes++;midStat.rating+=.025}m.events.push(m.minute+"' "+mid.name+" mengalirkan bola ke "+wing.name+" di sisi lapangan. "+(tactics.width==='Lebar'?'Ruang di sayap dimanfaatkan.':''));
    ballTo(wing,own);
-  }else if(roll<.09+(tactics.width==='Lebar'?.025:0)){
+  }else if(roll<dribbleLimit){
    if(wingStat)wingStat.rating+=.08;m.events.push(m.minute+"' "+wing.name+" melewati "+def.name+" dan membuka ruang serangan.");ballTo(striker,own);
   }else if(roll<pressLimit){
    m.stats[op].tackles++;if(defStat){defStat.tackles++;defStat.rating+=.18}m.events.push(m.minute+"' "+def.name+" membaca umpan "+mid.name+" dan memotongnya. "+opName+" merebut bola.");
    m.ballSide=op;m.transitionSide=op;ballTo(def,opp,op);
-  }else if(roll<.19){
+  }else if(roll<shotLimit){
    let fitnessRatio=own.reduce((sum,p)=>sum+(p.fitness||100),0)/(Math.max(1,own.length)*100),energyRatio=own.reduce((sum,p)=>sum+(m.energy[side][p.id]??100),0)/(Math.max(1,own.length)*100),fatigue=fitnessRatio*energyRatio,diff=matchSideStrength(side)-matchSideStrength(op);
    let styleBonus=tactics.style==='Penguasaan bola'?.025:tactics.style==='Pressing'?.012:0;
    let tempoBonus=tactics.tempo==='Cepat'?.025:tactics.tempo==='Lambat'?-.025:0;
    let counterBonus=tactics.style==='Serangan balik'&&m.transitionSide===side?.11:0;
-   let chance=Math.max(.12,Math.min(.72,.38+diff/120+styleBonus+tempoBonus+counterBonus+(fatigue-.8)*.12));
+   let passingBonus=tactics.passing==='Langsung'?.035:tactics.passing==='Panjang'?.02:tactics.passing==='Pendek'?.012:0;
+   let lineSpaceBonus=profile.direct&&defTactics.defensiveLine==='Tinggi'?.035:0;
+   let chance=Math.max(.12,Math.min(.76,.38+diff/120+styleBonus+tempoBonus+counterBonus+passingBonus+lineSpaceBonus+(fatigue-.8)*.12));
    m.stats[side].shots++;if(strikerStat)strikerStat.shots++;ballTo(striker,own);m.transitionSide=null;
    if(Math.random()<chance){
     m.stats[side].onTarget++;m.score[side]++;let assister=mid.name!==striker.name?mid:wing,assistStat=matchStat(side,assister);if(strikerStat){strikerStat.goals++;strikerStat.rating+=1.8}if(assistStat){assistStat.assists++;assistStat.rating+=.65}if(keeperStat)keeperStat.rating-=.35;
@@ -230,7 +246,7 @@ function advanceMatch(){
    m.events.push(m.minute+"' "+keeper.name+" "+commentaryPick('save')+" "+opName+" menguasai bola.");
    m.ballSide=op;m.transitionSide=op;ballTo(keeper,opp,op);
   }else if(roll<.28){
-   if(!recordFoulCard(m,op,def,defStat,Math.random()))m.events.push(m.minute+"' "+def.name+" "+commentaryPick('foul')+" "+sideName+" mendapat bola.");m.ballSide=side;
+   let cardRoll=Math.random();if(defTactics.tackling==='Keras')cardRoll=Math.max(0,cardRoll-.09);else if(defTactics.tackling==='Hati-hati')cardRoll=Math.min(1,cardRoll+.11);if(!recordFoulCard(m,op,def,defStat,cardRoll))m.events.push(m.minute+"' "+def.name+" "+commentaryPick('foul')+" "+sideName+" mendapat bola.");m.ballSide=side;
   
   }else if(roll<.43+(tactics.style==='Penguasaan bola'?.025:0)){
    m.stats[side].passes++;if(midStat){midStat.passes++;midStat.rating+=.025}m.events.push(m.minute+"' "+mid.name+" "+commentaryPick('chance')+" "+sideName+" menguasai bola.");ballTo(mid,own);
@@ -239,7 +255,7 @@ function advanceMatch(){
   }else if(roll<.68){
    m.events.push(m.minute+"' "+opName+" melakukan pressing, "+sideName+" terpaksa mengirim bola ke belakang.");
   }else{
-   m.stats[side].passes++;if(midStat){midStat.passes++;midStat.rating+=.025}m.events.push(m.minute+"' "+sideName+" mengontrol tempo. "+commentaryPick('generic'));ballTo(mid,own);
+   m.stats[side].passes++;if(midStat){midStat.passes++;midStat.rating+=.025}m.events.push(m.minute+"' "+sideName+(profile.wasting?' memperlambat tempo untuk menjaga keunggulan. ':' mengontrol tempo. ')+commentaryPick('generic'));ballTo(mid,own);
   }
  }
  if(m.minute===45&&!m.halfTimeShown){m.halfTimeShown=true;m.halfTimePauseTicks=3;m.events.push("45' ⏸ Peluit babak pertama! Kedua tim menuju ruang ganti.")}if(m.minute>=90){m.done=true;m.events.push("90' Peluit akhir!");applyLiveResult(m)}
