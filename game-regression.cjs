@@ -25,7 +25,7 @@ function assert(condition, message) {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
-    page.on("pageerror", error => pageErrors.push(error.message));
+    page.on("pageerror", error => pageErrors.push(error.stack || error.message));
     page.on("dialog", dialog => dialog.accept());
 
     await page.goto("http://127.0.0.1:4173/", { waitUntil: "load" });
