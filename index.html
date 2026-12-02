@@ -108,8 +108,8 @@ function automaticSubstitutions(m){
   m.energy[side]=m.energy[side]||{};
   for(var n=0;n<quota&&m.substitutionCount[side]<5;n++){
    var teamIndex=side===0?m.f.a:m.f.b,squad=teamIndex===0?S.players:m.enemyPlayers;
-   var active=squad.filter(function(p){return p.starter&&!p.injuryWeeks&&!p.banWeeks});
-   var bench=squad.filter(function(p){return !p.starter&&!p.injuryWeeks&&!p.banWeeks});
+   var active=squad.filter(function(p){return p.starter&&!p.injuryWeeks&&!p.banWeeks&&!p.loanedOut});
+   var bench=squad.filter(function(p){return !p.starter&&!p.injuryWeeks&&!p.banWeeks&&!p.loanedOut});
    if(active.length<11)break;
    var outgoing=active.filter(function(p){return p.pos!=='GK'}).sort(function(a,b){return (m.energy[side][a.id]??100)-(m.energy[side][b.id]??100)})[0];
    if(!outgoing)break;
@@ -149,7 +149,12 @@ function renderMatch(){let m=S.liveMatch;let nav=document.querySelector('.nav');
  generic:["Penguasaan bola berpindah tangan.","Kedua tim saling menekan.","Tempo pertandingan meningkat.","Para pemain bergerak mencari ruang.","Bola kembali dimainkan dari lini belakang.","Duel perebutan bola berlangsung ketat.","Suporter terus menyemangati timnya.","Lini tengah menjadi medan perebutan.","Tim mencoba mengatur ulang tempo.","Operan aman dilakukan untuk menjaga penguasaan."]
 };
 function commentaryPick(type){let a=COMMENTARY[type]||COMMENTARY.generic;return a[Math.floor(Math.random()*a.length)]}
-function matchPlayers(side){let m=S.liveMatch;if(!m)return[];let teamIndex=side===0?m.f.a:m.f.b;let arr=teamIndex===0?S.players.filter(p=>p.starter&&!p.injuryWeeks&&!p.banWeeks):m.enemyPlayers.filter(p=>p.starter&&!p.injuryWeeks&&!p.banWeeks);return arr.slice(0,11)}
+function matchPlayers(side){
+ let m=S.liveMatch;if(!m)return[];
+ let teamIndex=side===0?m.f.a:m.f.b;
+ let arr=teamIndex===0?S.players.filter(p=>p.starter&&!p.injuryWeeks&&!p.banWeeks):m.enemyPlayers.filter(p=>p.starter&&!p.injuryWeeks&&!p.banWeeks&&!p.loanedOut);
+ return arr.slice(0,11);
+}
 function matchName(side,pos){let arr=matchPlayers(side);let pool=arr.filter(p=>!pos||p.pos===pos);if(!pool.length)pool=arr;return pool[Math.floor(Math.random()*pool.length)]?.name||S.league[side===0?S.liveMatch.f.a:S.liveMatch.f.b].name}
 
 function matchTactics(side){let m=S.liveMatch,userSide=m.f.a===0?0:1;return side===userSide?{style:S.style||'Seimbang',tempo:S.tempo||'Normal',width:S.width||'Normal'}:{style:'Seimbang',tempo:'Normal',width:'Normal'}}
@@ -271,12 +276,12 @@ function startLiveFixture(f,competition){
  stopMatchClock();
  var oi=f.a===0?f.b:f.a,our=teamStrength(0),opp=teamStrength(oi);
  var enemyPlayers=S.clubRosters&&S.clubRosters[oi]&&S.clubRosters[oi].length>=11?S.clubRosters[oi]:makePlayers(opp,S.league[oi].name);
- enemyPlayers.forEach(function(p){if(p.injuryWeeks||p.banWeeks)p.starter=false});
- var activeEnemy=enemyPlayers.filter(function(p){return p.starter&&!p.injuryWeeks&&!p.banWeeks}).length;
- if(activeEnemy<11)enemyPlayers.filter(function(p){return !p.starter&&!p.injuryWeeks&&!p.banWeeks}).slice(0,11-activeEnemy).forEach(function(p){p.starter=true});
+ enemyPlayers.forEach(function(p){if(p.injuryWeeks||p.banWeeks||p.loanedOut)p.starter=false});
+ var activeEnemy=enemyPlayers.filter(function(p){return p.starter&&!p.injuryWeeks&&!p.banWeeks&&!p.loanedOut}).length;
+ if(activeEnemy<11)enemyPlayers.filter(function(p){return !p.starter&&!p.injuryWeeks&&!p.banWeeks&&!p.loanedOut}).slice(0,11-activeEnemy).forEach(function(p){p.starter=true});
  var homeSquad=f.a===0?S.players:enemyPlayers,awaySquad=f.b===0?S.players:enemyPlayers;
  var m={f:f,competition:competition,minute:0,score:[0,0],events:['Kick-off! Pertandingan '+(competition==='cup'?'piala':'liga')+' dimulai.'],our:our,opp:opp,enemyPlayers:enemyPlayers,
-  playerStats:[makePlayerStatRows(homeSquad.filter(function(p){return p.starter&&!p.injuryWeeks&&!p.banWeeks}).slice(0,11)),makePlayerStatRows(awaySquad.filter(function(p){return p.starter&&!p.injuryWeeks&&!p.banWeeks}).slice(0,11))],
+  playerStats:[makePlayerStatRows(homeSquad.filter(function(p){return p.starter&&!p.injuryWeeks&&!p.banWeeks&&!p.loanedOut}).slice(0,11)),makePlayerStatRows(awaySquad.filter(function(p){return p.starter&&!p.injuryWeeks&&!p.banWeeks&&!p.loanedOut}).slice(0,11))],
   energy:[{},{}],substitutionCount:[0,0],ballSide:Math.random()<.55?0:1,ball:{x:50,y:50},possession:[0,0],stats:[{shots:0,onTarget:0,passes:0,tackles:0},{shots:0,onTarget:0,passes:0,tackles:0}],transitionSide:null,halfTimePauseTicks:0,halfTimeShown:false,done:false};
  S.liveMatch=m;renderMatch();startMatchClock();
 }
