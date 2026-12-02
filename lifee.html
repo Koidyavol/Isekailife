@@ -19,7 +19,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px;pa
 .feed{border-left:2px solid #5a518c;padding:2px 0 2px 13px;margin:11px 0}.feed-entry{position:relative;margin:0 0 13px}.feed-entry:before{content:"";position:absolute;width:7px;height:7px;background:#a39aff;border-radius:50%;left:-18px;top:6px}
 .empty{text-align:center;padding:24px;color:var(--muted)}.barline{height:1px;background:var(--line);margin:12px 0}.label{font-size:12px;color:var(--muted);display:block;margin:0 0 5px}.field{width:100%;background:#111724;border:1px solid #3a465e;color:var(--text);border-radius:11px;padding:12px;outline:none}.field:focus{border-color:#9286ff}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.wide{grid-column:1/-1}.notice{background:#20283a;border:1px solid #36435a;border-radius:12px;padding:11px;color:#c5d0e4;font-size:13px}.overlay{position:fixed;inset:0;background:#080a12eF;z-index:5;display:none;align-items:center;justify-content:center;padding:16px;overflow:auto}.setup{max-width:490px;width:100%;max-height:95vh;overflow:auto;background:#171d2b;border:1px solid #514a7f;border-radius:21px;padding:19px;box-shadow:0 20px 80px #0009}.setup h1{font-size:26px;margin:4px 0}.setup p{color:var(--muted);margin:5px 0 15px}
 footer{text-align:center;color:#69758a;font-size:11px;padding:17px 4px 4px}
-@media(max-width:560px){.wrap{padding:8px 10px 30px}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.hero h1{font-size:22px}.grid{grid-template-columns:1fr}.formgrid{grid-template-columns:1fr}.wide{grid-column:auto}.card{padding:13px}.brand{font-size:20px}}
+@media(max-width:560px){.wrap{padding:8px 10px 30px}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.hero h1{font-size:22px}.grid{grid-template-columns:1fr}.formgrid{grid-template-columns:1fr}.wide{grid-column:auto}.card{padding:13px}.brand{font-size:20px}.nav{position:sticky;top:0;z-index:4;background:#10131deF;padding:8px 0;scroll-snap-type:x mandatory}.nav button{scroll-snap-align:start;min-height:42px}.person{align-items:flex-start;flex-wrap:wrap}.person .info{flex-basis:calc(100% - 58px)}.person .btn{flex:1;min-width:72px;padding:9px 7px;font-size:12px}.row .btn{flex:1;min-width:130px}.stat .n{font-size:16px}.section-title{font-size:15px}.setup{padding:15px}.wrap{padding-bottom:26px}}
 </style>
 </head>
 <body>
@@ -36,7 +36,7 @@ footer{text-align:center;color:#69758a;font-size:11px;padding:17px 4px 4px}
  </div>
  <div class="stats" id="stats"></div>
  <nav class="nav" id="nav">
-  <button class="active" data-tab="home">🏠 Hidup</button><button data-tab="activity">✨ Aktivitas</button><button data-tab="school">📚 Pendidikan</button><button data-tab="career">💼 Karier</button><button data-tab="people">👥 Hubungan</button><button data-tab="economy">💰 Keuangan</button><button data-tab="world">🌍 Dunia</button><button data-tab="history">📖 Riwayat</button>
+  <button class="active" data-tab="home">🏠 Hidup</button><button data-tab="activity">✨ Aktivitas</button><button data-tab="school">📚 Pendidikan</button><button data-tab="career">💼 Karier</button><button data-tab="people">👥 Hubungan</button><button data-tab="economy">💰 Keuangan</button><button data-tab="world">🌍 Dunia</button><button data-tab="city">🏙️ Kota</button><button data-tab="history">📖 Riwayat</button>
  </nav>
  <section id="view"></section>
 </main>
@@ -352,10 +352,402 @@ function nextGeneration(npcId){
  const child=findNpc(npcId);if(!child||!G.children.includes(npcId))return;const old={name:G.name,age:G.age,job:G.job?G.job.name:'Tidak diketahui'};const savedWorld=G.world;const inherited=Math.max(0,Math.round(G.money+G.bank+G.familyWealth+G.properties.reduce((a,p)=>a+p.value,0)));
  G.lineage=G.lineage||[];G.lineage.push(old);G.name=child.name;G.gender=child.gender;G.age=0;G.health=rand(80,98);G.happiness=rand(65,90);G.intelligence=rand(35,65);G.appearance=rand(40,85);G.confidence=rand(35,70);G.discipline=rand(35,65);G.money=Math.min(inherited,50000000);G.bank=0;G.investments=0;G.loan=0;G.familyWealth=Math.max(inherited-G.money,0);G.parents=[makePerson(old.name,'Orang tua',90)];G.siblings=[];G.children=[];G.partnerId=null;G.married=false;G.job=null;G.careerYears=0;G.college=null;G.education=0;G.schoolStage=0;G.schoolYear=0;G.schoolLabel='Belum sekolah';G.schoolScore=60;G.relationships=[];G.properties=[];G.vehicles=[];G.business=null;G.actionUsed=false;G.actionLabel='Belum ada';G.pendingEvent=null;G.eventHistory=[];G.log=[];G.lifeEnded=false;G.world=savedWorld.filter(n=>n.id!==npcId);G.children=[];G.nextId=Math.max(G.nextId||100,100);addLog('Kamu melanjutkan kisah keluarga sebagai generasi berikutnya. '+old.name+' menjadi bagian dari sejarah keluargamu.');tab='home';render();notify('Generasi berikutnya dimulai!');
 }
+
+/* LIFE ENGINE 2.0 — world simulation, routines, social memory and balance */
+const LIFE_LOCATIONS=[
+ {id:'home',name:'Rumah',type:'Keluarga',description:'Tempat beristirahat dan menghabiskan waktu bersama keluarga.'},
+ {id:'sd',name:'SD Pelita Bangsa',type:'Pendidikan',description:'Sekolah dasar untuk anak usia 6–12 tahun.'},
+ {id:'smp',name:'SMP Cendekia',type:'Pendidikan',description:'Sekolah menengah pertama.'},
+ {id:'sma',name:'SMA Nusantara',type:'Pendidikan',description:'Sekolah menengah atas.'},
+ {id:'campus',name:'Universitas Harapan',type:'Pendidikan',description:'Kampus untuk berbagai program sarjana.'},
+ {id:'office',name:'Kompleks Perkantoran',type:'Pekerjaan',description:'Kantor administrasi, teknologi, keuangan, dan manajemen.'},
+ {id:'clinic',name:'Rumah Sakit Kota',type:'Layanan',description:'Fasilitas pelayanan kesehatan.'},
+ {id:'market',name:'Pasar Kota',type:'Perdagangan',description:'Pusat toko, warung, dan aktivitas jual beli.'},
+ {id:'cafe',name:'Kawasan Kafe',type:'Sosial',description:'Tempat bertemu dan bersantai.'},
+ {id:'workshop',name:'Kawasan Industri',type:'Pekerjaan',description:'Bengkel, manufaktur, dan pekerjaan teknis.'},
+ {id:'park',name:'Taman Kota',type:'Sosial',description:'Ruang terbuka untuk berolahraga dan bertemu warga.'},
+ {id:'news',name:'Pusat Media',type:'Pekerjaan',description:'Kantor berita dan industri kreatif.'}
+];
+function locationForJob(jobId){
+ if(['doctor','nurse'].includes(jobId))return 'clinic';
+ if(['helper','barista','cook','sales'].includes(jobId))return jobId==='barista'||jobId==='cook'?'cafe':'market';
+ if(['engineer'].includes(jobId))return 'workshop';
+ if(['journalist','designer'].includes(jobId))return 'news';
+ return 'office';
+}
+function upgradeNpc(n){
+ n.alive=n.alive!==false;n.health=clamp(n.health??75);n.happiness=clamp(n.happiness??65);
+ n.intelligence=clamp(n.intelligence??55);n.personality=n.personality||pick(['Ramah','Pendiam','Ambisius','Kreatif','Santai','Disiplin']);
+ n.parents=n.parents||[];n.children=n.children||[];n.relationships=n.relationships||[];
+ n.partnerYears=n.partnerYears||0;n.maritalStatus=n.maritalStatus||(n.partnerId?'Berpasangan':'Lajang');
+ n.careerYears=n.careerYears||0;n.careerLevel=n.careerLevel||1;n.performance=clamp(n.performance??55);
+ n.schoolGrade=n.schoolGrade||0;n.schoolId=n.schoolId||null;n.workplace=n.workplace||null;
+ if(typeof n.job==='string'&&!n.jobId){const found=JOBS.find(j=>j.name===n.job);if(found)n.jobId=found.id;}
+ if(n.age<6){n.role='Anak-anak';n.schoolId=null;n.job=null;n.jobId=null;n.locationId='home'}
+ else if(n.age<=12){n.role='Pelajar SD';n.schoolId='sd';n.locationId='sd';n.schoolGrade=n.age-5;n.job=null;n.jobId=null}
+ else if(n.age<=15){n.role='Pelajar SMP';n.schoolId='smp';n.locationId='smp';n.schoolGrade=n.age-12;n.job=null;n.jobId=null}
+ else if(n.age<=17){n.role='Pelajar SMA';n.schoolId='sma';n.locationId='sma';n.schoolGrade=n.age-15;n.job=null;n.jobId=null}
+ else if(n.age>=65){n.role='Pensiunan';n.schoolId=null;n.locationId='home';if(n.job){n.retiredJob=n.job;n.job=null;n.jobId=null;n.salary=Math.round((n.salary||0)*.35)}}
+ else{
+  n.schoolId=null;
+  if(!n.jobId){const eligible=JOBS.filter(j=>j.min<=n.age&&j.edu<=(n.education||0));const j=pick(eligible.length?eligible:JOBS.slice(0,5));n.jobId=j.id;n.job=j.name;n.salary=j.salary}
+  const j=JOBS.find(x=>x.id===n.jobId);if(j){n.job=j.name;n.salary=n.salary||j.salary;n.workplace=n.workplace||({locationId:locationForJob(j.id),name:(LIFE_LOCATIONS.find(l=>l.id===locationForJob(j.id))||{}).name||'Tempat kerja'})}
+  n.role='Pekerja';n.locationId=n.workplace?.locationId||locationForJob(n.jobId);
+ }
+ n.homeLocation='home';n.routine=n.age<6?'Pagi bermain di rumah • Sore bersama keluarga':n.age<=17?'Pagi sekolah • Sore belajar atau bermain':n.age>=65?'Pagi aktivitas santai • Sore di rumah':'Pagi bekerja • Sore pulang ke rumah';
+ return n;
+}
+function makeWorld(){
+ G.world=[];
+ // Populasi seimbang: teman sekolah, pekerja, keluarga muda, dan warga senior.
+ for(let i=0;i<108;i++){
+  let age;
+  const roll=Math.random();
+  if(roll<.24)age=rand(0,17);else if(roll<.82)age=rand(18,55);else age=rand(56,82);
+  const gender=Math.random()<.5?'Laki-laki':'Perempuan';
+  G.world.push(upgradeNpc(makeNpc(age,gender)));
+ }
+ // Pasangan dan keluarga awal memberi dunia relasi yang sudah berjalan sejak permainan dimulai.
+ const adults=G.world.filter(n=>n.alive&&n.age>=25&&n.age<=44&&!n.partnerId);
+ for(let i=0;i<Math.min(12,Math.floor(adults.length/3));i++){
+  const a=adults.shift();const k=adults.findIndex(b=>b.gender!==a.gender&&Math.abs(b.age-a.age)<=9);
+  if(k<0)continue;const b=adults.splice(k,1)[0];a.partnerId=b.id;b.partnerId=a.id;a.partnerYears=rand(1,12);b.partnerYears=a.partnerYears;a.maritalStatus=b.maritalStatus=a.partnerYears>=2?'Menikah':'Berpacaran';
+  const kids=G.world.filter(n=>n.age<=12&&!n.parents.length).slice(0,rand(0,2));
+  for(const child of kids){child.parents=[a.id,b.id];a.children.push(child.id);b.children.push(child.id)}
+ }
+}
+function ensureWorldSystems(){
+ if(!G)return;
+ G.stress=clamp(G.stress??24);G.energy=clamp(G.energy??82);G.reputation=clamp(G.reputation??10);
+ G.dialogue=G.dialogue||null;G.memories=G.memories||[];G.familyTree=G.familyTree||[];
+ G.locationId=G.locationId||'home';G.workPerformance=clamp(G.workPerformance??55);
+ G.world=G.world||[];
+ if(G.world.length<80)makeWorld();
+ G.world.forEach(upgradeNpc);
+ G.parents=(G.parents||[]).map(p=>({...p,alive:p.alive!==false,age:p.age||40,salary:p.salary||36000000,income:p.income||p.salary||36000000,job:p.job||'Pegawai kantor'}));
+ G.siblings=G.siblings||[];G.children=G.children||[];G.relationships=G.relationships||[];
+ G.achievements=G.achievements||[];G.lastAnnualSummary=G.lastAnnualSummary||[];
+ G.familyWealth=Math.max(0,G.familyWealth||0);
+}
+function loadSaved(){
+ try{
+  const raw=localStorage.getItem(SAVE_KEY)||localStorage.getItem('lifee_save_v1');if(!raw)return false;
+  const s=migrateSave(JSON.parse(raw));if(!s)return false;G=s;ensureWorldSystems();saveGame(true);return true;
+ }catch(e){return false}
+}
+function makePerson(name,role,relation){
+ const salary=rand(36000000,85000000);
+ return {name,role,relation:relation??70,age:rand(27,39),job:pick(['Guru','Pedagang','Pegawai kantor','Perawat','Wiraswasta','Teknisi']),salary,income:salary,alive:true};
+}
+function updateNpcSchool(n){
+ if(n.age===6){n.schoolId='sd';n.schoolGrade=1;n.education=0;n.role='Pelajar SD'}
+ else if(n.age>=7&&n.age<=11){n.schoolId='sd';n.schoolGrade=n.age-5;n.role='Pelajar SD'}
+ else if(n.age===12){n.schoolId=null;n.schoolGrade=6;n.education=Math.max(n.education||0,0);n.role='Lulusan SD'}
+ else if(n.age===13){n.schoolId='smp';n.schoolGrade=1;n.role='Pelajar SMP'}
+ else if(n.age===14){n.schoolId='smp';n.schoolGrade=2;n.role='Pelajar SMP'}
+ else if(n.age===15){n.schoolId=null;n.schoolGrade=3;n.role='Lulusan SMP'}
+ else if(n.age===16||n.age===17){n.schoolId='sma';n.schoolGrade=n.age-15;n.role='Pelajar SMA'}
+ else if(n.age===18){n.schoolId=null;n.education=Math.max(n.education||0,1);n.role='Lulusan SMA'}
+}
+function refreshNpcLocation(n){
+ if(!n.alive)return;
+ if(n.age<6)n.locationId='home';
+ else if(n.age<=12)n.locationId='sd';
+ else if(n.age<=15)n.locationId='smp';
+ else if(n.age<=17)n.locationId='sma';
+ else if(n.age>=65)n.locationId=Math.random()<.7?'home':'park';
+ else n.locationId=n.workplace?.locationId||locationForJob(n.jobId);
+ n.routine=n.age<6?'Rumah: bermain dan bersama keluarga':n.age<=17?'Sekolah: belajar • Sore: rumah':n.age>=65?'Rumah, taman, dan kegiatan warga':'Tempat kerja: '+(n.workplace?.name||((LIFE_LOCATIONS.find(l=>l.id===n.locationId)||{}).name||'kantor'))+' • Sore: rumah';
+}
+function simulateNpcFamily(){
+ const active=G.world.filter(n=>n.alive);
+ for(const n of active){
+  if(!n.partnerId&&n.age>=22&&n.age<=44&&Math.random()<.055){
+   const candidates=active.filter(b=>b.id!==n.id&&!b.partnerId&&b.age>=20&&b.age<=45&&b.gender!==n.gender&&Math.abs(b.age-n.age)<=8);
+   if(candidates.length){const p=pick(candidates);n.partnerId=p.id;p.partnerId=n.id;n.partnerYears=0;p.partnerYears=0;n.maritalStatus=p.maritalStatus='Berpacaran'}
+  }
+ }
+ for(const n of active){
+  if(!n.partnerId||n.id>n.partnerId)continue;
+  const p=findNpc(n.partnerId);
+  if(!p||!p.alive||p.partnerId!==n.id)continue;
+  n.partnerYears=(n.partnerYears||0)+1;p.partnerYears=n.partnerYears;
+  if(n.partnerYears>=2)n.maritalStatus=p.maritalStatus='Menikah';
+  if(n.partnerYears>2&&n.age>=23&&n.age<=40&&p.age>=23&&p.age<=40&&(n.children.length<3)&&G.world.length<180&&Math.random()<.035){
+   const baby=upgradeNpc(makeNpc(0,Math.random()<.5?'Laki-laki':'Perempuan',{role:'Anak warga',wealth:0,parents:[n.id,p.id]}));
+   G.world.push(baby);n.children.push(baby.id);p.children.push(baby.id);
+   if(n.children.length===1){addLog('Keluarga NPC '+n.name+' dan '+p.name+' bertambah anggota baru.')}
+  }
+  if(n.happiness<18&&p.happiness<18&&Math.random()<.025){n.partnerId=null;p.partnerId=null;n.maritalStatus=p.maritalStatus='Berpisah';n.partnerYears=0;p.partnerYears=0}
+ }
+}
+function simulateWorld(){
+ const snapshot=G.world.slice();
+ for(const n of snapshot){
+  if(!n.alive)continue;
+  n.age++;updateNpcSchool(n);
+  n.health=clamp(n.health+rand(n.age>70?-5:-2,1));n.happiness=clamp(n.happiness+rand(-2,2));
+  if(n.age>=18&&n.age<65&&!n.jobId)upgradeNpc(n);
+  if(n.age>=65){n.role='Pensiunan';n.job=null;n.jobId=null;n.salary=0}
+  if(n.jobId&&n.age<65){
+   n.careerYears=(n.careerYears||0)+1;
+   if(n.careerYears>=4&&Math.random()<.3){n.careerYears=0;n.careerLevel=(n.careerLevel||1)+1;n.salary=Math.round((n.salary||30000000)*1.1);n.performance=clamp(n.performance+3)}
+   n.wealth=Math.max(0,(n.wealth||0)+(n.salary||0)-rand(18000000,30000000));
+  }
+  if(n.age>=92&&Math.random()<.08){n.alive=false;n.job=null;n.role='Wafat usia lanjut';n.locationId='home';addLog('Warga '+n.name+' wafat pada usia lanjut.')}
+  refreshNpcLocation(n);
+ }
+ simulateNpcFamily();
+ if(G.world.length<150&&Math.random()<.28){
+  const age=rand(18,42),gender=Math.random()<.5?'Laki-laki':'Perempuan';
+  const newcomer=upgradeNpc(makeNpc(age,gender,{role:'Pendatang'}));G.world.push(newcomer);
+  if(G.world.length%8===0)addLog('Ada warga baru yang pindah ke lingkungan kota.');
+ }
+}
+function simulateFamily(){
+ for(const p of G.parents){
+  if(p.alive===false)continue;
+  p.age=(p.age||35)+1;
+  p.income=p.age>=65?Math.round((p.salary||36000000)*.55):(p.salary||36000000);
+  G.familyWealth+=p.income;
+  if(p.age>=91&&Math.random()<.1){p.alive=false;p.income=0;addLog(p.role+' wafat pada usia lanjut.')}
+ }
+ const householdCosts=rand(26000000,36000000);
+ G.familyWealth=Math.max(0,Math.min(350000000,G.familyWealth-householdCosts));
+ if(G.age<18){
+  const alive=G.parents.filter(p=>p.alive!==false).length;
+  const support=alive?rand(3600000,6200000):Math.min(900000,Math.round(G.familyWealth*.04));
+  const affordable=Math.min(support,G.familyWealth);
+  G.money+=affordable;G.familyWealth-=affordable;
+  G.happiness=clamp(G.happiness+(G.parents.some(p=>p.alive!==false)?1:-2));
+ }
+ for(const s of G.siblings){
+  s.age=(s.age||0)+1;s.relation=clamp(s.relation+rand(-1,2));
+  if(s.age===6)s.school='SD';if(s.age===13)s.school='SMP';if(s.age===16)s.school='SMA';if(s.age===18)s.school='Lulus SMA';
+ }
+}
+function promotionCheck(){
+ if(!G.job)return;
+ G.careerYears=(G.careerYears||0)+1;
+ G.workPerformance=clamp(G.workPerformance+rand(-2,3));
+ const threshold=G.job.rank>=3?82:68;
+ if(G.careerYears>=3&&G.workPerformance>=threshold&&Math.random()<.48){
+  G.careerYears=0;G.job.rank=(G.job.rank||1)+1;G.job.salary=Math.round(G.job.salary*1.14);
+  G.workPerformance=clamp(G.workPerformance-12);G.reputation=clamp(G.reputation+4);
+  addLog('Kamu dipromosikan ke tingkat '+G.job.rank+' sebagai '+G.job.name+'. Gaji meningkat 14%.');
+ }
+}
+function ageUp(){
+ if(!G||G.lifeEnded)return;if(G.pendingEvent){notify('Selesaikan kejadian tahun ini terlebih dahulu.');return}
+ ensureWorldSystems();if(G.age>=100){G.lifeEnded=true;render();return}
+ G.age++;G.actionUsed=false;G.actionLabel='Belum ada';G.lastAnnualSummary=[];
+ G.locationId='home';G.energy=clamp(G.energy+18);G.stress=clamp(G.stress+rand(-2,4));
+ if(G.age<18){simulateFamily();G.health=clamp(G.health+rand(-1,2));}
+ else{
+  const student=!!G.college;const basicCost=student?rand(10000000,14000000):rand(17000000,24000000);
+  if(G.job){G.money+=G.job.salary;G.money-=basicCost;G.stress=clamp(G.stress+rand(1,4));}
+  else{G.money-=basicCost;G.stress=clamp(G.stress+rand(3,7));}
+  if(G.age>=60)G.health=clamp(G.health+rand(-5,0));else G.health=clamp(G.health+rand(-3,1));
+  G.happiness=clamp(G.happiness+rand(-2,1));
+ }
+ annualEconomy();simulateWorld();promotionCheck();schoolProgress();
+ if(G.college){
+  G.college.year++;
+  if(G.college.year<=3){G.money-=6500000;G.lastAnnualSummary.push('Biaya kuliah '+fmt(6500000))}
+  G.schoolLabel=G.college.course+' • Tahun '+G.college.year;
+  if(G.college.year>=4){G.education=Math.max(G.education,3);const course=G.college.course;G.college=null;G.money+=rand(1000000,3500000);G.intelligence=clamp(G.intelligence+4);G.reputation=clamp(G.reputation+3);addLog('Kamu lulus dari jurusan '+course+' dan memperoleh gelar sarjana.')}
+ }
+ if(G.age===60)addLog('Kamu memasuki masa senior. Aktivitas dan pekerjaan bisa disesuaikan dengan kondisi kesehatan.');
+ if(G.age===100){G.lifeEnded=true;addLog('Kamu menyelesaikan perjalanan hidup hingga usia 100 tahun.')}
+ const ev=makeEvent();G.pendingEvent=ev;tab='home';addLog('Kejadian: '+ev.title);render();
+}
+function makeEvent(){
+ let pool=[];
+ if(G.age<=5)pool=[
+  ['Hari bermain','Orang tuamu mengajakmu menghabiskan waktu bersama.',['Ikut bermain','Istirahat bersama'],[{stats:{happiness:8,health:2},parent:4},{stats:{health:5,happiness:4},parent:3}]],
+  ['Kunjungan keluarga','Kerabat datang berkunjung.',['Sambut dengan ceria','Tetap dekat orang tua'],[{stats:{happiness:7,confidence:2},parent:3},{stats:{happiness:4,health:2},parent:4}]],
+  ['Mainan edukatif','Keluargamu memilih kegiatan baru untukmu.',['Bermain sambil belajar','Bermain bebas'],[{stats:{intelligence:3,happiness:4},money:-50000},{stats:{happiness:7,energy:4},money:-30000}]]
+ ];
+ else if(G.age<18)pool=[
+  ['Tugas sekolah','Kamu mendapat tugas yang cukup menantang.',['Kerjakan dengan tekun','Minta bantuan guru'],[{stats:{intelligence:4,discipline:3,stress:3}},{stats:{intelligence:2,confidence:3,happiness:2}}]],
+  ['Teman baru','Seseorang di sekolah ingin mengenalmu.',['Ajak berteman','Sapa dengan ramah'],[{stats:{happiness:5,confidence:3},friend:8},{stats:{confidence:2},friend:5}]],
+  ['Lomba sekolah','Sekolah mengadakan perlombaan.',['Ikut lomba','Bantu teman'],[{stats:{confidence:5,discipline:2},schoolScore:5},{stats:{happiness:5},friend:5}]],
+  ['Kesempatan beasiswa','Sekolah membuka program bantuan pendidikan.',['Ajukan hasil belajar','Minta saran guru'],[{stats:{intelligence:2,confidence:3},money:1200000},{stats:{discipline:2},money:500000}]],
+  ['Waktu luang','Kamu punya waktu setelah pulang sekolah.',['Membaca hal baru','Bermain bersama teman'],[{stats:{intelligence:3,discipline:2},happiness:2},{stats:{happiness:7,stress:-4}}]]
+ ];
+ else if(G.job)pool=[
+  ['Evaluasi kerja','Atasan memberi masukan atas hasil kerjamu.',['Terima dan perbaiki','Ajukan ide baru'],[{stats:{discipline:3,stress:-2},performance:5},{stats:{confidence:3,reputation:2},performance:8}]],
+  ['Kesempatan proyek','Tim membutuhkan seseorang untuk proyek khusus.',['Ambil tanggung jawab','Bantu rekan kerja'],[{stats:{reputation:4,stress:3},performance:7},{stats:{happiness:3},performance:4}]],
+  ['Rekan kerja baru','Kamu bertemu rekan baru di tempat kerja.',['Sambut dengan ramah','Fokus pada pekerjaan'],[{stats:{confidence:2,happiness:3},coworker:6},{stats:{discipline:2},performance:3}]],
+  ['Peluang pelatihan','Perusahaan menawarkan pelatihan keterampilan.',['Ikuti pelatihan','Tunda ke kesempatan lain'],[{stats:{intelligence:3,stress:2},performance:8},{stats:{energy:3,happiness:1}}]]
+ ];
+ else pool=[
+  ['Reuni teman','Teman lama mengajakmu berkumpul.',['Datang dan bersosialisasi','Istirahat di rumah'],[{stats:{happiness:7,confidence:3},friend:6},{stats:{health:4,stress:-5}}]],
+  ['Pengeluaran tak terduga','Ada kebutuhan mendadak.',['Bayar dari tabungan','Cari alternatif hemat'],[{money:-rand(500000,1800000),stats:{stress:3}},{money:-rand(100000,600000),stats:{discipline:2}}]],
+  ['Kesempatan kerja','Ada informasi lowongan yang cocok.',['Siapkan lamaran','Tingkatkan keterampilan'],[{stats:{confidence:4,discipline:2},money:250000},{stats:{intelligence:2,discipline:3}}]],
+  ['Kabar baik','Seseorang memuji hasil usahamu.',['Terima dengan rendah hati','Jadikan motivasi'],[{stats:{happiness:6,confidence:2}},{stats:{confidence:4,reputation:2}}]],
+  ['Keluarga membutuhkan bantuan','Salah satu anggota keluarga membutuhkan perhatianmu.',['Bantu semampunya','Atur keuangan dulu'],[{money:-500000,stats:{happiness:5},parent:3},{stats:{discipline:3,stress:-2}}]],
+  ['Acara komunitas','Warga mengadakan kegiatan lingkungan.',['Ikut membantu','Beristirahat'],[{stats:{reputation:4,happiness:4},friend:4},{stats:{health:3,stress:-4}}]]
+ ];
+ const unused=pool.filter(p=>!G.eventHistory.includes(G.age+':'+p[0]));const chosen=pick(unused.length?unused:pool);
+ G.eventHistory.push(G.age+':'+chosen[0]);
+ return {title:chosen[0],text:chosen[1],choices:chosen[2].map((label,i)=>({label,effect:chosen[3][i]}))};
+}
+function chooseEvent(i){
+ if(!G||!G.pendingEvent)return;const c=G.pendingEvent.choices[i];if(!c)return;const e=c.effect||{};
+ Object.entries(e.stats||{}).forEach(([k,v])=>{if(k in G)G[k]=clamp(G[k]+v)});
+ if(e.money)G.money+=e.money;if(e.parent)G.parents.forEach(p=>{if(p.alive!==false)p.relation=clamp(p.relation+e.parent)});
+ if(e.friend&&G.relationships.length){const r=pick(G.relationships);r.relation=clamp(r.relation+e.friend)}
+ if(e.schoolScore)G.schoolScore=clamp(G.schoolScore+e.schoolScore);
+ if(e.performance)G.workPerformance=clamp(G.workPerformance+e.performance);
+ if(e.coworker)G.reputation=clamp(G.reputation+1);
+ addLog('Keputusanmu: '+c.label+'. '+(e.money?'Dampak keuangan: '+fmt(e.money)+'.':''));
+ G.pendingEvent=null;saveGame(true);render();notify('Keputusan dicatat.');
+}
+function startConversation(npcId){
+ const n=findNpc(npcId);if(!n||!n.alive){notify('Warga ini sudah tidak tersedia.');return}
+ if(!useAction('Mengobrol dengan '+n.name))return;
+ const r=addRelation(n,relationFor(n)?null:'Kenalan');
+ const intros={Ramah:'Hai! Senang bisa ngobrol denganmu.',Pendiam:'Oh, halo. Ada yang ingin kamu bicarakan?',Ambisius:'Halo! Aku sedang memikirkan rencana masa depanku.',Kreatif:'Hai! Aku baru punya ide menarik.',Santai:'Halo, sedang menikmati hari?',Disiplin:'Halo. Bagaimana kabarmu hari ini?'};
+ G.dialogue={npcId:n.id,opening:intros[n.personality]||'Halo, senang bertemu denganmu.',choices:['Tanyakan kabarnya','Bicarakan minat dan hobi','Ceritakan pengalamanmu','Berikan dukungan']};
+ const body=document.getElementById('profileBody');
+ body.innerHTML='<div class="avatar" style="width:58px;height:58px;font-size:27px;margin:12px 0">'+(n.gender==='Perempuan'?'👩':'👨')+'</div><h2 style="margin:3px 0">'+esc(n.name)+'</h2><p class="muted">'+esc(n.personality)+' • '+esc(n.role)+'</p><div class="event"><b>'+esc(n.name)+'</b><p>'+esc(G.dialogue.opening)+'</p></div><p class="tiny muted">Pilih responsmu. Percakapan ini menggunakan satu aktivitas tahun ini.</p>'+G.dialogue.choices.map((v,i)=>'<button class="choice" data-action="reply" data-choice="'+i+'">'+v+'</button>').join('');
+ document.getElementById('profile').style.display='flex';saveGame(true);
+}
+function replyConversation(i){
+ if(!G.dialogue)return;const n=findNpc(G.dialogue.npcId);if(!n){G.dialogue=null;return}
+ const r=addRelation(n,'Kenalan');const replies=[
+  ['Aku baik, terima kasih sudah bertanya.','Terima kasih, aku senang kamu peduli.','Aku sedang cukup sibuk, tapi baik.'],
+  ['Aku suka membicarakan hal yang kusukai!','Menarik, ternyata kita punya minat yang sama.','Aku akan cerita lebih banyak lain kali.'],
+  ['Wah, pengalamanmu menarik.','Terima kasih sudah berbagi cerita.','Aku jadi punya sudut pandang baru.'],
+  ['Terima kasih, dukunganmu berarti.','Aku akan berusaha lebih baik.','Senang ada orang yang menyemangati.']
+ ];
+ const positive=(n.personality==='Ramah'&&i===0)||(n.personality==='Kreatif'&&i===1)||(n.personality==='Ambisius'&&i===2)||(n.personality==='Pendiam'&&i===3);
+ r.relation=clamp(r.relation+(positive?10:rand(4,8)));n.relation=r.relation;n.happiness=clamp(n.happiness+rand(1,3));
+ G.happiness=clamp(G.happiness+2);G.stress=clamp(G.stress-2);
+ const response=pick(replies[i]||replies[0]);addLog('Mengobrol dengan '+n.name+'. '+n.name+': "'+response+'"');
+ const body=document.getElementById('profileBody');
+ body.innerHTML='<div class="avatar" style="width:58px;height:58px;font-size:27px;margin:12px 0">'+(n.gender==='Perempuan'?'👩':'👨')+'</div><h2>'+esc(n.name)+'</h2><div class="event"><b>'+esc(G.name)+'</b><p>'+esc(G.dialogue.choices[i])+'</p><b>'+esc(n.name)+'</b><p>'+esc(response)+'</p></div><div class="notice">Kedekatan sekarang: '+r.relation+'/100</div><button class="btn" data-action="closeProfile">Selesai</button>';
+ G.dialogue=null;saveGame(true);render();
+}
+function doActivity(kind,target){
+ if(kind==='talk'||kind==='friend'){startConversation(target);return}
+ if(kind==='visit'){visitLocation(target);return}
+ if(kind==='study'){
+  if(G.age<6||G.age>18||[12,15,18].includes(G.age)){notify('Belajar mandiri tersedia saat masa sekolah aktif.');return}
+  if(!useAction('Belajar'))return;G.intelligence=clamp(G.intelligence+rand(2,4));G.discipline=clamp(G.discipline+rand(2,3));G.schoolScore=clamp(G.schoolScore+rand(2,5));G.stress=clamp(G.stress+2);G.energy=clamp(G.energy-12);addLog('Kamu belajar dan meningkatkan kemampuan akademik.');
+ }else if(kind==='play'){
+  if(G.age>17)return;if(!useAction('Bermain'))return;G.happiness=clamp(G.happiness+rand(5,8));G.stress=clamp(G.stress-5);G.energy=clamp(G.energy+4);addLog('Kamu bermain dan menyegarkan pikiran.');
+ }else if(kind==='exercise'){
+  if(G.age<5)return;if(!useAction('Olahraga'))return;G.health=clamp(G.health+rand(3,5));G.discipline=clamp(G.discipline+2);G.stress=clamp(G.stress-4);G.energy=clamp(G.energy-10);addLog('Kamu berolahraga dan menjaga kebugaran.');
+ }else if(kind==='read'){
+  if(!useAction('Membaca'))return;G.intelligence=clamp(G.intelligence+rand(2,3));G.confidence=clamp(G.confidence+1);G.stress=clamp(G.stress-1);addLog('Kamu membaca buku dan menambah wawasan.');
+ }else if(kind==='family'){
+  if(!useAction('Waktu bersama keluarga'))return;G.parents.forEach(p=>{if(p.alive!==false)p.relation=clamp(p.relation+rand(3,6))});G.siblings.forEach(s=>s.relation=clamp(s.relation+rand(2,4)));G.happiness=clamp(G.happiness+5);G.stress=clamp(G.stress-3);addLog('Kamu meluangkan waktu bersama keluarga.');
+ }else if(kind==='parttime'){
+  if(G.age<15||G.age>17)return;if(!useAction('Kerja paruh waktu'))return;const pay=rand(700000,1400000);G.money+=pay;G.discipline=clamp(G.discipline+2);G.stress=clamp(G.stress+2);G.energy=clamp(G.energy-8);addLog('Kamu bekerja paruh waktu dan memperoleh '+fmt(pay)+'.');
+ }else if(kind==='work'){
+  if(!G.job)return;if(!useAction('Bekerja dengan fokus'))return;G.workPerformance=clamp(G.workPerformance+rand(5,9));G.reputation=clamp(G.reputation+2);G.confidence=clamp(G.confidence+2);G.stress=clamp(G.stress+3);G.energy=clamp(G.energy-10);addLog('Kamu menyelesaikan pekerjaan dengan baik.');
+ }else if(kind==='rest'){
+  if(!useAction('Istirahat'))return;G.health=clamp(G.health+rand(3,6));G.happiness=clamp(G.happiness+3);G.energy=clamp(G.energy+18);G.stress=clamp(G.stress-9);addLog('Kamu beristirahat dan memulihkan energi.');
+ }
+ render();notify('Aktivitas selesai.');
+}
+function visitLocation(locationId){
+ const location=LIFE_LOCATIONS.find(x=>x.id===locationId);if(!location)return;
+ if(G.age<6){notify('Kamu masih terlalu kecil untuk bepergian sendiri.');return}
+ if(!useAction('Mengunjungi '+location.name))return;
+ G.locationId=locationId;const visitors=G.world.filter(n=>n.alive&&n.locationId===locationId&&n.age>=6);
+ const n=visitors.length?pick(visitors):null;
+ if(n){const r=addRelation(n,'Kenalan');r.relation=clamp(r.relation+rand(2,5));addLog('Kamu mengunjungi '+location.name+' dan berpapasan dengan '+n.name+'.')}
+ else addLog('Kamu mengunjungi '+location.name+'.');
+ G.happiness=clamp(G.happiness+2);render();
+}
+function applyJob(jobId){
+ const job=JOBS.find(j=>j.id===jobId);
+ if(!job||G.age<job.min||G.education<job.edu||G.intelligence<(job.int||0)){notify('Persyaratan pekerjaan belum terpenuhi.');return}
+ if(!useAction('Wawancara kerja'))return;
+ const score=G.confidence*.35+G.intelligence*.22+G.reputation*.2+G.discipline*.13+G.workPerformance*.1;
+ const accepted=score>=48||Math.random()<Math.max(.08,Math.min(.55,(score-25)/100));
+ if(accepted){G.job={...job,rank:1,salary:job.salary,workplace:locationForJob(job.id)};G.careerYears=0;G.workPerformance=clamp(G.workPerformance+8);G.locationId=locationForJob(job.id);addLog('Kamu diterima sebagai '+job.name+' di '+(LIFE_LOCATIONS.find(l=>l.id===G.locationId)||{}).name+'.');notify('Lamaran diterima!')}
+ else{G.confidence=clamp(G.confidence+1);G.stress=clamp(G.stress+3);addLog('Wawancara '+job.name+' belum berhasil. Kamu mendapat pengalaman untuk kesempatan berikutnya.');notify('Lamaran belum berhasil.')}
+ render();
+}
+function meetNpc(npcId){
+ const n=findNpc(npcId);if(!n||!n.alive||G.age<6||n.age<6||n.partnerId){notify('Belum bisa berkenalan dengan warga tersebut.');return}
+ if(!useAction('Berkenalan'))return;const r=addRelation(n,'Kenalan');r.relation=clamp(r.relation+rand(10,16));n.relation=r.relation;
+ G.confidence=clamp(G.confidence+1);addLog('Kamu berkenalan dengan '+n.name+' di '+((LIFE_LOCATIONS.find(l=>l.id===n.locationId)||{}).name||'lingkungan kota')+'.');render();
+}
+function startDating(npcId){
+ const n=findNpc(npcId),r=n&&relationFor(n);
+ if(G.age<18||G.partnerId||G.married||!n||!n.alive||n.age<18||n.gender===G.gender||!r||r.relation<45){notify('Kalian belum memenuhi syarat untuk mulai berpacaran.');return}
+ if(!useAction('Memulai hubungan'))return;G.partnerId=n.id;r.type='Pasangan';r.relation=clamp(r.relation+10);n.partnerId='player';n.maritalStatus='Berpacaran';addLog('Kamu dan '+n.name+' mulai menjalin hubungan.');render();
+}
+function proposeMarriage(){
+ const p=findNpc(G.partnerId);if(!p||G.age<18||relationValue(p)<65||G.married){notify('Hubungan kalian belum siap untuk menikah.');return}
+ if(!useAction('Melamar menikah'))return;G.married=true;p.partnerId='player';p.maritalStatus='Menikah';addRelation(p,'Pasangan hidup');addLog('Kamu dan '+p.name+' memutuskan menikah.');render();
+}
+function addChild(){
+ const p=findNpc(G.partnerId);if(!G.married||!p||G.age<23||G.children.length>=5){notify('Syarat membangun keluarga belum terpenuhi.');return}
+ if(!useAction('Menambah anggota keluarga'))return;
+ const baby=upgradeNpc(makeNpc(0,Math.random()<.5?'Laki-laki':'Perempuan',{role:'Anakmu',wealth:0,parents:['player',p.id]}));
+ G.world.push(baby);G.children.push(baby.id);p.children.push(baby.id);G.money-=Math.min(G.money,1500000);G.happiness=clamp(G.happiness+8);
+ addLog('Keluargamu bertambah dengan hadirnya '+baby.name+'. Kamu kini menjadi orang tua.');render();
+}
+function cityHTML(){
+ let html='<div class="card"><div class="flex"><h2 class="section-title">Kota dan rutinitas</h2><span class="pill">'+G.world.filter(n=>n.alive).length+' warga aktif</span></div><p class="muted tiny">Setiap warga memiliki lokasi sekolah, tempat kerja, atau rutinitasnya sendiri. Mengunjungi lokasi memakai satu aktivitas tahunan.</p>';
+ html+='<div class="notice">Lokasimu sekarang: <b>'+esc((LIFE_LOCATIONS.find(l=>l.id===G.locationId)||LIFE_LOCATIONS[0]).name)+'</b></div>';
+ html+=LIFE_LOCATIONS.map(loc=>{const present=G.world.filter(n=>n.alive&&n.locationId===loc.id);return '<div class="item"><div class="flex"><div><b>'+esc(loc.name)+'</b><div class="muted tiny">'+esc(loc.type)+' • '+present.length+' warga rutin</div></div><button class="btn secondary" data-action="visit" data-id="'+loc.id+'" '+(G.age<6||G.actionUsed||G.pendingEvent?'disabled':'')+'>Kunjungi</button></div><div class="muted tiny">'+esc(loc.description)+'</div>'+(present.length?'<div class="tiny" style="margin-top:6px">'+present.slice(0,4).map(n=>esc(n.name)).join(' • ')+(present.length>4?' • +'+(present.length-4)+' lainnya':'')+'</div>':'')+'</div>'}).join('');
+ return html+'</div>';
+}
+function worldHTML(){
+ const alive=G.world.filter(n=>n.alive),groups=[['Anak-anak',0,12],['Remaja',13,17],['Dewasa',18,64],['Senior',65,150]];
+ let html='<div class="card"><div class="flex"><h2 class="section-title">Dunia di sekitarmu</h2><span class="pill">'+alive.length+' warga aktif</span></div><p class="muted tiny">Warga menempuh pendidikan, bekerja, membangun keluarga, berpindah lokasi, dan menua secara mandiri.</p><div class="grid">'+groups.map(g=>'<div class="stat"><div class="l">'+g[0]+'</div><div class="n">'+alive.filter(n=>n.age>=g[1]&&n.age<=g[2]).length+'</div></div>').join('')+'</div>';
+ html+=alive.slice().sort((a,b)=>Math.abs(a.age-G.age)-Math.abs(b.age-G.age)).slice(0,22).map(n=>'<div class="person"><div class="avatar">'+(n.gender==='Perempuan'?'👩':'👨')+'</div><div class="info"><b>'+esc(n.name)+'</b><small>Usia '+n.age+' • '+esc(n.job||n.role)+' • '+esc((LIFE_LOCATIONS.find(l=>l.id===n.locationId)||{}).name||'Rumah')+'</small><small>'+esc(n.routine||'Rutinitas warga')+'</small></div><button class="btn secondary" data-action="profile" data-id="'+n.id+'">Profil</button>'+(relationFor(n)?'<button class="btn secondary" data-action="activity" data-kind="talk" data-target="'+n.id+'" '+(G.actionUsed||G.pendingEvent?'disabled':'')+'>Bicara</button>':'<button class="btn secondary" data-action="meet" data-id="'+n.id+'" '+(G.age<6||G.actionUsed||G.pendingEvent?'disabled':'')+'>Kenalan</button>')+'</div>').join('');
+ return html+'</div>';
+}
+function careerHTML(){
+ let html='<div class="card"><div class="flex"><h2 class="section-title">Karier dan pekerjaan</h2><span class="money">'+fmt(G.money)+'</span></div>';
+ html+=G.job?'<div class="notice"><b>'+esc(G.job.name)+'</b><br>Gaji: '+fmt(G.job.salary)+'/tahun<br>Pangkat: '+(G.job.rank||1)+' • Masa kerja: '+G.careerYears+' tahun<br>Performa: '+G.workPerformance+'/100<br>Tempat kerja: '+esc((LIFE_LOCATIONS.find(l=>l.id===G.job.workplace)||{}).name||'Kantor')+'</div><div class="row" style="margin-top:10px"><button class="btn secondary" data-action="activity" data-kind="work" '+(G.actionUsed?'disabled':'')+'>💼 Bekerja dengan fokus</button><button class="btn danger" data-action="resign">Mengundurkan diri</button></div>':'<p class="muted">Kamu belum memiliki pekerjaan tetap.</p>';
+ if(G.age<18)html+='<div class="notice">Orang tua masih menanggung kebutuhan utama. Kerja paruh waktu tersedia pada usia 15–17 tahun.</div>';
+ else{
+  html+='<h3 class="section-title" style="margin-top:17px">Daftar lowongan</h3>';
+  const eligible=JOBS.filter(j=>G.age>=j.min&&G.education>=j.edu&&G.intelligence>=(j.int||0));
+  html+=eligible.length?eligible.map(j=>'<div class="item flex"><div style="flex:1"><b>'+j.name+'</b><div class="muted tiny">'+j.desc+'</div><div class="tiny money">'+fmt(j.salary)+'/tahun</div><div class="muted tiny">Syarat: usia '+j.min+'+ • '+(j.edu>=3?'Sarjana':j.edu===2?'Diploma/semester lanjut':'Lulus SMA')+(j.int?' • Kecerdasan '+j.int:'')+'</div></div><button class="btn secondary" data-action="job" data-job="'+j.id+'" '+(G.actionUsed?'disabled':'')+'>Wawancara</button></div>').join(''):'<div class="empty">Belum ada lowongan yang cocok. Pendidikan, kecerdasan, dan pengalaman membuka peluang baru.</div>';
+ }
+ html+='<div class="barline"></div><div class="tiny muted">Kinerja memengaruhi peluang promosi. Bekerja dengan fokus meningkatkan reputasi dan performa, tetapi menambah stres.</div></div>';return html;
+}
+function economyHTML(){
+ let assets=G.properties.reduce((a,p)=>a+p.value,0),total=G.money+G.bank+G.investments+assets-G.loan;
+ let html='<div class="card"><div class="flex"><h2 class="section-title">Keuangan pribadi</h2><span class="money">'+fmt(G.money)+'</span></div><div class="notice">Perkiraan kekayaan bersih: <b>'+fmt(total)+'</b><br>Saldo bank memperoleh bunga 2,5% simulasi/tahun. Nilai investasi dapat naik atau turun.</div><div class="grid"><div class="stat"><div class="l">Tabungan</div><div class="n">'+fmt(G.bank)+'</div></div><div class="stat"><div class="l">Investasi</div><div class="n">'+fmt(G.investments)+'</div></div><div class="stat"><div class="l">Pinjaman</div><div class="n">'+fmt(G.loan)+'</div></div><div class="stat"><div class="l">Properti</div><div class="n">'+fmt(assets)+'</div></div></div>';
+ html+='<h3 class="section-title">Tabungan bank</h3><div class="row"><button class="btn secondary" data-action="bank" data-value="100000" data-kind="deposit" '+(G.money<100000?'disabled':'')+'>Simpan Rp100 ribu</button><button class="btn secondary" data-action="bank" data-value="100000" data-kind="withdraw" '+(G.bank<100000?'disabled':'')+'>Tarik Rp100 ribu</button></div>';
+ html+='<h3 class="section-title" style="margin-top:15px">Investasi permainan</h3><p class="tiny muted">Risiko perubahan nilai berlaku di dalam game saja.</p><div class="row"><button class="btn secondary" data-action="invest" data-kind="add" data-value="500000" '+(G.money<500000?'disabled':'')+'>Tambah Rp500 ribu</button><button class="btn secondary" data-action="invest" data-kind="remove" data-value="500000" '+(G.investments<500000?'disabled':'')+'>Cairkan Rp500 ribu</button></div>';
+ html+='<h3 class="section-title" style="margin-top:15px">Aset dan usaha</h3><div class="item flex"><div><b>Rumah sederhana</b><div class="tiny muted">Rp45 juta • Sewa Rp2,4 juta/tahun</div></div><button class="btn secondary" data-action="property" data-kind="home" '+(G.money<45000000||G.properties.some(p=>p.id==='home')?'disabled':'')+'>Beli</button></div><div class="item flex"><div><b>Rumah keluarga</b><div class="tiny muted">Rp90 juta • Sewa Rp5 juta/tahun</div></div><button class="btn secondary" data-action="property" data-kind="family" '+(G.money<90000000||G.properties.some(p=>p.id==='family')?'disabled':'')+'>Beli</button></div>';
+ html+='<div class="item flex"><div><b>Warung kecil</b><div class="tiny muted">Modal Rp12 juta • Laba tahunan bervariasi</div></div><button class="btn secondary" data-action="business" '+(G.money<12000000||G.age<18||G.business?'disabled':'')+'>Mulai usaha</button></div>';
+ html+='<div class="item flex"><div><b>Pinjaman permainan</b><div class="tiny muted">Rp5 juta • Ada biaya angsuran simulasi</div></div><button class="btn secondary" data-action="loan" '+(G.loan>0||G.age<18?'disabled':'')+'>Ajukan</button></div>';
+ html+='<div class="notice">Aset: '+(G.properties.map(p=>p.name).concat(G.vehicles.map(v=>v==='car'?'Mobil keluarga':'Sepeda motor')).join(', ')||'Belum ada')+'.</div></div>';return html;
+}
+function checkAchievements(){
+ const stats=[['Dewasa',G.age>=18],['Sarjana',G.education>=3],['Karier pertama',!!G.job],['Keluarga baru',G.married],['Orang tua',G.children.length>0],['Pemilik rumah',G.properties.length>0],['Mapan',G.money+G.bank+G.investments>=100000000],['Senior',G.age>=60],['Teman dekat',G.relationships.some(r=>r.relation>=80)],['Warga dikenal',G.reputation>=65],['Wirausaha',!!G.business],['Keluarga besar',G.children.length>=3],['Penjelajah kota',G.visitCount>=8],['Generasi kedua',G.lineage.length>=1],['Kaya raya',G.money+G.bank+G.investments>=500000000]];
+ for(const a of stats)if(a[1]&&!G.achievements.includes(a[0])){G.achievements.push(a[0]);addLog('Pencapaian terbuka: '+a[0]+'.')}
+}
+function render(){
+ if(!G)return;ensureWorldSystems();checkAchievements();
+ document.getElementById('heroStage').textContent=stage().toUpperCase();document.getElementById('heroName').textContent=G.name;
+ const partner=findNpc(G.partnerId);
+ document.getElementById('heroMeta').textContent=G.gender+' • '+(G.job?G.job.name:G.college?'Mahasiswa':'Warga '+G.country)+(G.married&&partner?' • Menikah dengan '+partner.name:'');
+ document.getElementById('heroAge').textContent=G.age;document.getElementById('heroCountry').textContent='📍 '+G.country;document.getElementById('heroMoney').textContent=fmt(G.money);
+ const data=[['Kesehatan',G.health,'💚'],['Kebahagiaan',G.happiness,'😊'],['Kecerdasan',G.intelligence,'🧠'],['Penampilan',G.appearance,'✨'],['Percaya diri',G.confidence,'💪'],['Energi',G.energy,'⚡'],['Stres',100-G.stress,'🫧'],['Reputasi',G.reputation,'⭐']];
+ document.getElementById('stats').innerHTML=data.map(x=>'<div class="stat"><div class="l">'+x[2]+' '+x[0]+'</div><div class="n">'+x[1]+'</div><div class="meter"><i style="width:'+x[1]+'%"></i></div></div>').join('');
+ document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+ const views={home:homeHTML,activity:activityHTML,school:schoolHTML,career:careerHTML,people:peopleHTML,economy:economyHTML,world:worldHTML,city:cityHTML,history:historyHTML};
+ document.getElementById('view').innerHTML=(views[tab]||homeHTML)();saveGame(true);
+}
+
 document.addEventListener('click',e=>{
  const tabBtn=e.target.closest('[data-tab]');if(tabBtn){tab=tabBtn.dataset.tab;render();return}
  const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action;
- if(a==='new')openSetup();else if(a==='closeSetup')closeSetup();else if(a==='create')createLife();else if(a==='save')saveGame(false);else if(a==='restart')restart();else if(a==='age')ageUp();else if(a==='event')chooseEvent(Number(b.dataset.choice));else if(a==='activity')doActivity(b.dataset.kind,b.dataset.target);else if(a==='job')applyJob(b.dataset.job);else if(a==='college')enrollCollege(b.dataset.course);else if(a==='resign'){if(G.job){G.job=null;G.careerYears=0;addLog('Kamu mengundurkan diri dari pekerjaan.');render()}}else if(a==='profile')openProfile(b.dataset.id);else if(a==='closeProfile')document.getElementById('profile').style.display='none';else if(a==='meet')meetNpc(b.dataset.id);else if(a==='marry')proposeMarriage();else if(a==='child')addChild();else if(a==='bank')bankAction(b.dataset.kind,Number(b.dataset.value));else if(a==='invest')investAction(b.dataset.kind,Number(b.dataset.value));else if(a==='property')buyProperty(b.dataset.kind);else if(a==='vehicle')buyVehicle(b.dataset.kind);else if(a==='loan')takeLoan();else if(a==='business')startBusiness();else if(a==='date')startDating(b.dataset.id);else if(a==='nextgen')nextGeneration(b.dataset.id);
+ if(a==='new')openSetup();else if(a==='closeSetup')closeSetup();else if(a==='create')createLife();else if(a==='save')saveGame(false);else if(a==='restart')restart();else if(a==='age')ageUp();else if(a==='event')chooseEvent(Number(b.dataset.choice));else if(a==='activity')doActivity(b.dataset.kind,b.dataset.target);else if(a==='job')applyJob(b.dataset.job);else if(a==='college')enrollCollege(b.dataset.course);else if(a==='resign'){if(G.job){G.job=null;G.careerYears=0;addLog('Kamu mengundurkan diri dari pekerjaan.');render()}}else if(a==='profile')openProfile(b.dataset.id);else if(a==='closeProfile')document.getElementById('profile').style.display='none';else if(a==='meet')meetNpc(b.dataset.id);else if(a==='marry')proposeMarriage();else if(a==='child')addChild();else if(a==='bank')bankAction(b.dataset.kind,Number(b.dataset.value));else if(a==='invest')investAction(b.dataset.kind,Number(b.dataset.value));else if(a==='property')buyProperty(b.dataset.kind);else if(a==='vehicle')buyVehicle(b.dataset.kind);else if(a==='loan')takeLoan();else if(a==='business')startBusiness();else if(a==='date')startDating(b.dataset.id);else if(a==='visit')visitLocation(b.dataset.id);else if(a==='reply')replyConversation(Number(b.dataset.choice));else if(a==='nextgen')nextGeneration(b.dataset.id);
 });
 window.addEventListener('beforeunload',()=>saveGame(true));
 startScreen();
