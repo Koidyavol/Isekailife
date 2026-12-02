@@ -756,4 +756,285 @@ if(S&&S.manager&&S.leagueCountry&&S.fmxVersion!==1){S.fmxVersion=1;news('Sistem 
 })();
 </script>
 
+
+<script>
+(function(){
+"use strict";
+/* FM_WORLD_EXPANSION_V3 */
+var R=window.render,F=finishSeason,P=processClubWeek,A=applyLiveResult,C=window.chooseClub;
+var PI={
+GK:['Penjaga Gawang','Di depan gawang sendiri','Menghalau tembakan dan menjaga gawang.'],
+DL:['Bek Kiri','Sisi kiri barisan belakang','Menghentikan serangan dari sisi kiri.'],
+DC:['Bek Tengah','Tengah barisan belakang','Menjaga area depan kiper dan menghentikan penyerang.'],
+DR:['Bek Kanan','Sisi kanan barisan belakang','Menghentikan serangan dari sisi kanan.'],
+DM:['Gelandang Bertahan','Di depan para bek','Memutus serangan lawan dan melindungi pertahanan.'],
+MC:['Gelandang Tengah','Tengah lapangan','Mengatur aliran bola dan menghubungkan lini.'],
+ML:['Gelandang Kiri','Sisi kiri tengah','Membantu pertahanan dan serangan dari kiri.'],
+MR:['Gelandang Kanan','Sisi kanan tengah','Membantu pertahanan dan serangan dari kanan.'],
+AML:['Sayap Kiri','Sisi kiri dekat kotak lawan','Membawa bola dan menciptakan peluang dari kiri.'],
+AMC:['Gelandang Serang','Di belakang penyerang','Menciptakan peluang dan memberi umpan akhir.'],
+AMR:['Sayap Kanan','Sisi kanan dekat kotak lawan','Membawa bola dan menciptakan peluang dari kanan.'],
+ST:['Penyerang Tengah','Paling dekat gawang lawan','Menjadi target serangan dan mencetak gol.']
+};
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function news(t,type){S.inbox=S.inbox||[];S.inbox.unshift({id:'world_'+Date.now(),text:t,type:type||'info',season:S.season,week:S.week,read:false});S.inbox.length=Math.min(S.inbox.length,100)}
+function makeTeam(name,strength,generated){return{name:name,strength:Math.max(40,Math.min(95,Math.round(strength))),pts:0,p:0,w:0,d:0,l:0,gf:0,ga:0,generatedClub:!!generated}}
+function genTier(country,level,count,used){
+ var places=['Northbridge','Eastford','Kingsport','Riverside','Westhaven','Stonebridge','Greenford','Ashbury','Lakewood','Fairview','Bridgeport','Redcliffe','Brookfield','Newmarket','Silverton','Roseford','Hillcrest','Southport'];
+ var suffix=['United','Athletic','City','Town','Rovers','Wanderers','FC','Sporting','County','Albion'];
+ var out=[],i=0;
+ while(out.length<count&&i<300){var name=places[(i+level*5)%places.length]+' '+suffix[Math.floor(i/places.length)%suffix.length];if(!used.has(name)){used.add(name);out.push(makeTeam(country+' Divisi '+level+' '+name,(level===2?58:50)+Math.random()*12-i*.15,true))}i++}
+ return out;
+}
+function makeRoster(team){
+ var list=makePlayers(team.strength,team.name);
+ list.forEach(function(p,i){p.id='world_'+team.name.replace(/[^a-z0-9]/gi,'_')+'_'+i+'_'+Math.floor(Math.random()*9999);p.generatedRecord=!REAL_CLUB_SQUADS[team.name];p.nationality=S.leagueCountry||'Inggris';p.careerStats=p.careerStats||{apps:0,goals:0,assists:0,yellowCards:0,redCards:0,ratingsTotal:0};p.seasonArchive=p.seasonArchive||[]});
+ return list;
+}
+function addLeagueStatsReset(arr){arr.forEach(function(t){t.pts=0;t.p=0;t.w=0;t.d=0;t.l=0;t.gf=0;t.ga=0})}
+function sponsors(){
+ var n=['Northstar Energy','Continental Sportswear','Horizon Telecom','Apex Finance','Vertex Motors'];
+ S.facilities.sponsorOffers=n.slice(0,3).map(function(name,i){return{name:name,weekly:Math.round((S.rep||1)*18000+(S.league[0].strength||60)*1100+i*45000),weeks:34+Math.floor(Math.random()*18),bonus:250000+i*150000}});
+}
+function ensureYouth(){
+ if(S.youthLeague&&S.youthLeague.teams&&S.youthLeague.teams[0].name===S.club+' U21')return;
+ var teams=[makeTeam(S.club+' U21',Math.max(40,S.league[0].strength-15),false)];
+ ['North Youth','Harbour U21','Metro Academy','Kings U21','Valley Juniors','Eastside U21','Riverside Academy','United Youth','County U21'].forEach(function(n){teams.push(makeTeam(n,48+Math.random()*18,false))});
+ var young=S.players.filter(function(p){return p.age<=21||!p.starter}).slice(0,18);
+ while(young.length<18){var p=makePlayers(48,S.club)[0];p.name=first[Math.floor(Math.random()*first.length)]+' Academy';p.age=16+Math.floor(Math.random()*5);p.potential=Math.min(99,p.ovr+18);young.push(p)}
+ S.youthLeague={teams:teams,fixtures:makeSchedule(teams.length),week:1,history:[],players:young};
+}
+function init(){
+ if(!S||!S.league||!S.league.length)return;
+ S.managerReputation=typeof S.managerReputation==='number'?S.managerReputation:Math.min(90,35+(S.rep||1)*5);
+ S.managerHistory=S.managerHistory||[];S.managerCareerStats=S.managerCareerStats||{seasons:0,titles:0,wins:0,matches:0};
+ S.seasonArchive=S.seasonArchive||[];S.trophyCabinet=S.trophyCabinet||[];S.playerHistory=S.playerHistory||{};
+ S.nationalHistory=S.nationalHistory||[];S.nationalCompetition=S.nationalCompetition||null;S.playerShortlist=S.playerShortlist||[];
+ S.managerUnemployed=!!S.managerUnemployed;
+ S.facilities=S.facilities||{stadium:1,training:1,medical:1,academy:1,capacity:18000,ticketPrice:35,sponsor:null,sponsorOffers:[]};
+ ['stadium','training','medical','academy'].forEach(function(k){S.facilities[k]=S.facilities[k]||1});
+ S.facilities.capacity=S.facilities.capacity||18000;S.facilities.ticketPrice=S.facilities.ticketPrice||35;S.facilities.sponsorOffers=S.facilities.sponsorOffers||[];
+ S.players.forEach(function(p){p.nationality=p.nationality||S.leagueCountry||'Inggris';p.careerStats=p.careerStats||{apps:0,goals:0,assists:0,yellowCards:0,redCards:0,ratingsTotal:0};p.seasonArchive=p.seasonArchive||[]});
+ if(!S.leagueTiers||S.leagueTiers.length!==3||!S.worldRosters){
+  var base=S.league.slice(),used=new Set(base.map(function(t){return t.name}));
+  S.leagueTiers=[base,genTier(S.leagueCountry||'Inggris',2,base.length,used),genTier(S.leagueCountry||'Inggris',3,base.length,used)];
+  S.worldRosters={};S.worldManagers={};S.worldBudgets={};
+  S.leagueTiers.forEach(function(arr,lv){arr.forEach(function(t,i){var rr=lv===0&&S.clubRosters&&S.clubRosters[i]?S.clubRosters[i]:null;if(t.name===S.club)rr=S.players;S.worldRosters[t.name]=rr&&rr.length?rr:makeRoster(t);S.worldManagers[t.name]={name:'Manajer AI',style:'Seimbang',confidence:70,ability:t.strength};S.worldBudgets[t.name]=Math.round(t.strength*t.strength*1500+2500000)})});
+  S.activeTier=0;
+ }else{
+  S.worldRosters=S.worldRosters||{};S.worldManagers=S.worldManagers||{};S.worldBudgets=S.worldBudgets||{};
+  S.leagueTiers.forEach(function(arr){arr.forEach(function(t){if(!S.worldRosters[t.name])S.worldRosters[t.name]=makeRoster(t);if(!S.worldManagers[t.name])S.worldManagers[t.name]={name:'Manajer AI',style:'Seimbang',confidence:70,ability:t.strength};if(!S.worldBudgets[t.name])S.worldBudgets[t.name]=2500000})});
+  S.activeTier=Math.max(0,Math.min(2,S.activeTier||0));
+ }
+ S.worldRosters[S.club]=S.players;
+ if(!S.facilities.sponsorOffers.length)sponsors();
+ ensureYouth();
+}
+function rebuildCountry(country,club){
+ var names=EUROPE_DATA[country];if(!names||!names.includes(club))throw new Error('Klub tujuan tidak tersedia.');
+ var tiers=[names.map(function(n){return makeTeam(n,clubBaseStrength(n)+Math.random()*4-2,false)})],used=new Set(names);
+ tiers.push(genTier(country,2,names.length,used));tiers.push(genTier(country,3,names.length,used));
+ var old=S.worldRosters||{},wr={},wm={},wb={};
+ tiers.forEach(function(arr){arr.forEach(function(t){wr[t.name]=old[t.name]||makeRoster(t);wm[t.name]=(S.worldManagers&&S.worldManagers[t.name])||{name:'Manajer AI',style:'Seimbang',confidence:70,ability:t.strength};wb[t.name]=(S.worldBudgets&&S.worldBudgets[t.name])||2500000})});
+ S.leagueCountry=country;S.leagueTiers=tiers;S.activeTier=0;S.worldRosters=wr;S.worldManagers=wm;S.worldBudgets=wb;S.club=club;
+ var own=tiers[0].find(function(t){return t.name===club});S.league=[own].concat(tiers[0].filter(function(t){return t!==own}));S.players=wr[club];
+ S.clubRosters=S.league.map(function(t,i){return i===0?[]:wr[t.name]});S.clubManagers=S.league.map(function(t,i){return i===0?null:wm[t.name]});S.aiBudgets=S.league.map(function(t){return wb[t.name]});
+ S.fixtures=makeSchedule(S.league.length);S.week=1;S.cup=null;setupCup(true);S.money=Math.max(1800000,clubBaseStrength(club)**2*1600);
+ S.facilities={stadium:1,training:1,medical:1,academy:1,capacity:18000,ticketPrice:35,sponsor:null,sponsorOffers:[]};sponsors();S.youthLeague=null;ensureYouth();
+}
+function addNews(t,type){news(t,type)}
+function attendance(){var rank=sorted().findIndex(function(t){return t.name===S.club})+1;return Math.round(S.facilities.capacity*Math.max(.2,.42*(1.05-(rank-1)/Math.max(10,S.league.length)*.45)*(.55+(S.rep||1)*.035)))}
+function economy(){
+ var f=S.facilities,gate=S.liveMatch&&S.liveMatch.f&&S.liveMatch.f.a===0?Math.round(attendance()*f.ticketPrice*Math.max(.45,1.15-(f.ticketPrice-35)/250)):0,sponsor=f.sponsor?f.sponsor.weekly:0;
+ if(f.sponsor){f.sponsor.weeks--;if(f.sponsor.weeks<=0){addNews('Sponsor '+f.sponsor.name+' telah berakhir.','warning');f.sponsor=null;sponsors()}}
+ var bonus=gate+sponsor+25000+(S.rep||1)*5000;S.money+=bonus;
+ var h=S.financeHistory&&S.financeHistory[S.financeHistory.length-1];if(h){h.income=(h.income||0)+bonus;h.net=(h.net||0)+bonus;h.ticketIncome=gate;h.sponsorIncome=sponsor}
+ if(f.medical>1)S.players.forEach(function(p){if(p.injuryWeeks>0&&Math.random()<.08*f.medical)p.injuryWeeks=Math.max(0,p.injuryWeeks-1)});
+}
+function upgrade(i){
+ var keys=['stadium','training','medical','academy'],key=keys[i],f=S.facilities,lv=f[key];if(!key||lv>=10)return;
+ var cost=Math.round((lv+1)*(lv+1)*420000*(i===0?1.5:1));if(S.money<cost){msg('Dana klub tidak cukup.');return}
+ S.money-=cost;f[key]++;if(i===0)f.capacity+=5000;msg('Fasilitas naik ke level '+f[key]+'.');save(true);update();render('facilities');
+}
+function signSponsor(i){var o=S.facilities.sponsorOffers[i];if(!o)return;S.facilities.sponsor={name:o.name,weekly:o.weekly,weeks:o.weeks,bonus:o.bonus};S.money+=o.bonus;sponsors();addNews('Sponsor '+o.name+' telah menandatangani kontrak.','success');save(true);update();render('facilities')}
+function setPrice(v){S.facilities.ticketPrice=Math.max(10,Math.min(200,Number(v)||35));save(true);render('facilities')}
+function youthRound(){
+ ensureYouth();var y=S.youthLeague,fx=y.fixtures.filter(function(f){return !f.done&&f.round===y.week});
+ fx.forEach(function(f){var h=y.teams[f.a],a=y.teams[f.b],x=simulatedGoals(h.strength,a.strength,1),z=simulatedGoals(a.strength,h.strength);f.done=true;f.homeGoals=x;f.awayGoals=z;h.p++;a.p++;h.gf+=x;h.ga+=z;a.gf+=z;a.ga+=x;if(x>z){h.w++;h.pts+=3;a.l++}else if(x===z){h.d++;h.pts++;a.d++;a.pts++}else{a.w++;a.pts+=3;h.l++}});
+ if(fx.length){y.history.unshift('Pekan '+y.week+': '+fx.map(function(f){return y.teams[f.a].name+' '+f.homeGoals+'-'+f.awayGoals+' '+y.teams[f.b].name}).join(' • '));y.week=y.week>=Math.max.apply(null,y.fixtures.map(function(f){return f.round}))?1:y.week+1}
+ y.players.forEach(function(p){if(p.ovr<(p.potential||p.ovr)&&Math.random()<.06){p.developmentXP=(p.developmentXP||0)+1;if(p.developmentXP>=3){p.developmentXP=0;p.ovr=Math.min(p.potential,p.ovr+1)}}});
+}
+function promoteJunior(i){var p=S.youthLeague.players[i];if(!p||p.age>21||S.players.length>=25||S.money<80000){msg('Pemain belum memenuhi syarat atau dana tidak cukup.');return}S.money-=80000;p.id='junior_'+Date.now();p.starter=false;p.contractWeeks=156;S.players.push(p);S.youthLeague.players.splice(i,1);addNews(p.name+' dipromosikan ke tim senior.','success');save(true);update();render('youth')}
+function simulateTier(arr){
+ var tbl=arr.map(function(t){return Object.assign({},t,{pts:0,p:0,w:0,d:0,l:0,gf:0,ga:0})});
+ makeSchedule(tbl.length).forEach(function(f){var x=simulatedGoals(tbl[f.a].strength,tbl[f.b].strength,1),y=simulatedGoals(tbl[f.b].strength,tbl[f.a].strength,1),h=tbl[f.a],a=tbl[f.b];h.p++;a.p++;h.gf+=x;h.ga+=y;a.gf+=y;a.ga+=x;if(x>y){h.w++;h.pts+=3;a.l++}else if(x===y){h.d++;h.pts++;a.d++;a.pts++}else{a.w++;a.pts+=3;h.l++}});
+ return tbl.sort(function(a,b){return b.pts-a.pts||(b.gf-b.ga)-(a.gf-a.ga)}).map(function(t){return t.name});
+}
+function syncLeague(){
+ var arr=S.leagueTiers[S.activeTier],own=arr.find(function(t){return t.name===S.club});S.league=[own].concat(arr.filter(function(t){return t!==own}));
+ S.clubRosters=S.league.map(function(t,i){return i===0?[]:(S.worldRosters[t.name]||(S.worldRosters[t.name]=makeRoster(t)))});
+ S.clubManagers=S.league.map(function(t,i){return i===0?null:(S.worldManagers[t.name]||{name:'Manajer AI',style:'Seimbang',confidence:70,ability:t.strength})});
+ S.aiBudgets=S.league.map(function(t){return S.worldBudgets[t.name]||2500000});
+ S.fixtures=makeSchedule(S.league.length);S.week=1;S.cup=null;setupCup(true);S.divisionLevel=S.activeTier+1;
+}
+function promote(rankNames){
+ var old=S.activeTier,club=S.club;
+ for(var i=0;i<2;i++){var a=S.leagueTiers[i],b=S.leagueTiers[i+1],top=i===old?rankNames:simulateTier(a),bottom=simulateTier(b);
+  top.slice(-2).forEach(function(n){var t=a.find(function(x){return x.name===n});if(t){a.splice(a.indexOf(t),1);b.push(t)}});
+  bottom.slice(0,2).forEach(function(n){var t=b.find(function(x){return x.name===n});if(t){b.splice(b.indexOf(t),1);a.push(t)}});
+ }
+ S.activeTier=S.leagueTiers.findIndex(function(a){return a.some(function(t){return t.name===club})});if(S.activeTier<0)S.activeTier=old;
+ syncLeague();
+ if(S.activeTier<old){addNews('Promosi ke Divisi '+(S.activeTier+1)+'.','success');S.managerReputation=Math.min(100,S.managerReputation+7)}
+ if(S.activeTier>old){addNews('Degradasi ke Divisi '+(S.activeTier+1)+'.','warning');S.managerReputation=Math.max(0,S.managerReputation-6)}
+}
+function archive(){
+ var pos=sorted().findIndex(function(t){return t.name===S.club})+1,t=S.league[0],scorer=S.players.slice().sort(function(a,b){return (b.seasonStats&&b.seasonStats.goals||0)-(a.seasonStats&&a.seasonStats.goals||0)})[0];
+ var best=S.players.filter(function(p){return p.seasonStats&&p.seasonStats.apps}).sort(function(a,b){return b.seasonStats.avgRating-a.seasonStats.avgRating})[0];
+ var young=S.players.filter(function(p){return p.age<=21}).sort(function(a,b){return (b.seasonStats&&b.seasonStats.goals||0)-(a.seasonStats&&a.seasonStats.goals||0)})[0];
+ S.seasonArchive.unshift({season:S.season,club:S.club,division:S.activeTier+1,position:pos,played:t.p,wins:t.w,draws:t.d,losses:t.l,gf:t.gf,ga:t.ga,topScorer:scorer&&scorer.name,playerOfSeason:best&&best.name,youngPlayer:young&&young.name});S.seasonArchive.length=Math.min(50,S.seasonArchive.length);
+ S.managerCareerStats.seasons++;S.managerCareerStats.matches+=t.p;S.managerCareerStats.wins+=t.w;
+ if(pos===1){S.managerCareerStats.titles++;S.trophyCabinet.unshift({type:'Juara Liga',club:S.club,season:S.season,division:S.activeTier+1})}
+ if(S.cup&&S.cup.winner===0)S.trophyCabinet.unshift({type:'Piala Domestik',club:S.club,season:S.season});
+ S.players.forEach(function(p){var a=p.seasonStats||{};p.seasonArchive=p.seasonArchive||[];p.seasonArchive.push({season:S.season,club:S.club,apps:a.apps||0,goals:a.goals||0,assists:a.assists||0,rating:a.avgRating||0});p.seasonArchive=p.seasonArchive.slice(-30)});
+ S.managerHistory.unshift({season:S.season,club:S.club,division:S.activeTier+1,position:pos,record:t.w+'M '+t.d+'S '+t.l+'K'});S.managerHistory.length=Math.min(80,S.managerHistory.length);
+ if(pos<=2)S.managerReputation=Math.min(100,S.managerReputation+5);else if(pos>=S.league.length-1)S.managerReputation=Math.max(0,S.managerReputation-3);
+ if(scorer)addNews('Top skor klub: '+scorer.name+'.','success');if(best)addNews('Pemain terbaik klub: '+best.name+'.','success');if(young)addNews('Pemain muda terbaik: '+young.name+'.','success');
+}
+function track(m){
+ if(!m||!m.playerStats)return;var side=m.competition==='europe'?0:(m.f&&m.f.a===0?0:1);
+ (m.playerStats[side]||[]).forEach(function(v){var p=S.players.find(function(x){return String(x.id)===String(v.id)});if(!p)return;var c=p.careerStats||(p.careerStats={apps:0,goals:0,assists:0,yellowCards:0,redCards:0,ratingsTotal:0});c.apps++;c.goals+=v.goals||0;c.assists+=v.assists||0;c.yellowCards+=v.yellowCards||0;c.redCards+=v.redCards||0;c.ratingsTotal+=v.rating||6;S.playerHistory[p.id]=S.playerHistory[p.id]||[];S.playerHistory[p.id].unshift({season:S.season,club:S.club,goals:v.goals||0,assists:v.assists||0,rating:v.rating||6});S.playerHistory[p.id].length=Math.min(40,S.playerHistory[p.id].length)});
+}
+function renderFacilities(){
+ var f=S.facilities,html='<div class="panel"><h3>🏟️ Stadion & bisnis klub</h3><div class="stat"><span>Kapasitas</span><b>'+f.capacity.toLocaleString('id')+'</b></div><div class="stat"><span>Perkiraan penonton</span><b>'+attendance().toLocaleString('id')+'</b></div><div class="stat"><span>Harga tiket</span><b>'+money(f.ticketPrice)+'</b></div><label>Atur harga tiket</label><input class="select" type="range" min="10" max="200" value="'+f.ticketPrice+'" oninput="document.getElementById(&quot;ticketVal&quot;).textContent=money(Number(this.value))" onchange="setClubPrice(this.value)"><div id="ticketVal">'+money(f.ticketPrice)+'</div></div><div class="panel"><h3>🏗️ Fasilitas klub</h3>';
+ [['stadium','Stadion'],['training','Pusat latihan'],['medical','Pusat medis'],['academy','Akademi']].forEach(function(x,i){var lv=f[x[0]],cost=Math.round((lv+1)*(lv+1)*420000*(i===0?1.5:1));html+='<div class="stat"><span>'+x[1]+' • Level '+lv+'/10</span><button class="btn" style="width:auto" onclick="upgradeClub('+i+')" '+(lv>=10?'disabled':'')+'>Upgrade '+(lv>=10?'Maks':money(cost))+'</button></div>'});
+ html+='</div><div class="panel"><h3>🤝 Sponsor</h3>';
+ if(f.sponsor)html+='<div class="stat"><span>'+esc(f.sponsor.name)+' • '+f.sponsor.weeks+' pekan</span><b>'+money(f.sponsor.weekly)+'/pekan</b></div>';
+ (f.sponsorOffers||[]).forEach(function(o,i){html+='<div class="stat"><span>'+esc(o.name)+' • Bonus '+money(o.bonus)+'</span><span>'+money(o.weekly)+'/pekan <button class="btn" onclick="takeSponsor('+i+')">Tanda tangan</button></span></div>'});
+ document.getElementById('screen').innerHTML=html+'</div>';
+}
+function renderDivisions(){
+ var html='<div class="panel"><h3>🏆 Liga bertingkat</h3><div class="stat"><span>Divisi klub</span><b>'+ (S.activeTier+1)+'</b></div><p class="muted small">Dua klub teratas divisi bawah promosi dan dua terbawah degradasi. Divisi 2 dan 3 memakai klub simulasi.</p>';
+ S.leagueTiers.forEach(function(arr,i){var order=i===S.activeTier?sorted():arr.slice().sort(function(a,b){return b.strength-a.strength});html+='<div class="panel"><h3>Divisi '+(i+1)+(i===S.activeTier?' • Klub kamu':'')+'</h3><table class="table"><tr><th>#</th><th>Klub</th><th>OVR Tim</th><th>Status</th></tr>'+order.map(function(t,j){return '<tr><td>'+(j+1)+'</td><td>'+esc(t.name)+'</td><td>'+Math.round(t.strength)+'</td><td>'+(i===0&&j>=order.length-2?'Degradasi':i>0&&j<2?'Promosi':'—')+'</td></tr>'}).join('')+'</table></div>'});
+ document.getElementById('screen').innerHTML=html+'</div>';
+}
+function renderCareer(){
+ var html='<div class="panel"><h3>👔 Karier manajer</h3><div class="stat"><span>Nama</span><b>'+esc(S.manager)+'</b></div><div class="stat"><span>Klub</span><b>'+esc(S.club)+'</b></div><div class="stat"><span>Reputasi</span><b>'+Math.round(S.managerReputation)+'/100</b></div><div class="stat"><span>Musim melatih</span><b>'+S.managerCareerStats.seasons+'</b></div><div class="stat"><span>Gelar liga</span><b>'+S.managerCareerStats.titles+'</b></div><button class="btn warn" onclick="resignFromClub()" '+(S.managerUnemployed?'disabled':'')+'>Mengundurkan diri</button></div><div class="panel"><h3>🔎 Pekerjaan baru</h3><label>Negara</label><select id="jobCountry" class="select" onchange="updateJobCountry(this.value)">'+Object.keys(EUROPE_DATA).map(function(n){return '<option '+(n===S.leagueCountry?'selected':'')+'>'+esc(n)+'</option>'}).join('')+'</select><label>Klub</label><select id="jobClub" class="select">'+(EUROPE_DATA[S.leagueCountry]||[]).map(function(n){return '<option>'+esc(n)+'</option>'}).join('')+'</select><button class="btn" onclick="applyForJob()">Lamar pekerjaan</button></div><div class="panel"><h3>📜 Riwayat manajer</h3>'+S.managerHistory.map(function(h){return '<div class="stat"><span>Musim '+h.season+' • '+esc(h.club)+' • Divisi '+h.division+'</span><b>Posisi '+h.position+'</b></div>'}).join('')+'</div>';
+ document.getElementById('screen').innerHTML=html;
+}
+function updateJobCountry(c){document.getElementById('jobClub').innerHTML=(EUROPE_DATA[c]||[]).map(function(n){return '<option>'+esc(n)+'</option>'}).join('')}
+function resign(){if(S.managerUnemployed)return;S.managerHistory.unshift({season:S.season,club:S.club,division:S.activeTier+1,position:sorted().findIndex(function(t){return t.name===S.club})+1});S.managerUnemployed=true;news('Kamu mengundurkan diri dari '+S.club+'. Cari klub baru.','warning');save(true);render('career')}
+function applyJob(){
+ var country=document.getElementById('jobCountry').value,club=document.getElementById('jobClub').value;if(!EUROPE_DATA[country]||!EUROPE_DATA[country].includes(club))return;
+ if(country===S.leagueCountry&&club===S.club){msg('Kamu sudah melatih klub tersebut.');return}
+ var strength=clubBaseStrength(club),need=Math.max(20,Math.min(85,30+(strength-60)*1.15)),chance=Math.max(.05,Math.min(.98,.4+(S.managerReputation-need)/100));
+ if(!S.managerUnemployed&&Math.random()>chance){news('Lamaran ke '+club+' ditolak.','warning');msg('Lamaran ditolak. Reputasi belum cukup.');save(true);return}
+ if(!S.managerUnemployed)S.managerHistory.unshift({season:S.season,club:S.club,division:S.activeTier+1,position:sorted().findIndex(function(t){return t.name===S.club})+1});
+ var names=EUROPE_DATA[country],tiers=[names.map(function(n){return makeTeam(n,clubBaseStrength(n)+Math.random()*3-1,false)})],used=new Set(names);tiers.push(genTier(country,2,names.length,used));tiers.push(genTier(country,3,names.length,used));
+ var old=S.worldRosters||{},wr={},wm={},wb={};tiers.forEach(function(arr){arr.forEach(function(t){wr[t.name]=old[t.name]||makeRoster(t);wm[t.name]=(S.worldManagers&&S.worldManagers[t.name])||{name:'Manajer AI',style:'Seimbang',confidence:70,ability:t.strength};wb[t.name]=(S.worldBudgets&&S.worldBudgets[t.name])||2500000})});
+ S.leagueCountry=country;S.leagueTiers=tiers;S.activeTier=0;S.worldRosters=wr;S.worldManagers=wm;S.worldBudgets=wb;S.club=club;var own=tiers[0].find(function(t){return t.name===club});S.league=[own].concat(tiers[0].filter(function(t){return t!==own}));S.players=wr[club];
+ S.clubRosters=S.league.map(function(t,i){return i===0?[]:wr[t.name]});S.clubManagers=S.league.map(function(t,i){return i===0?null:wm[t.name]});S.aiBudgets=S.league.map(function(t){return wb[t.name]});
+ S.fixtures=makeSchedule(S.league.length);S.week=1;S.cup=null;setupCup(true);S.money=Math.max(1800000,strength*strength*1600);S.managerUnemployed=false;S.facilities={stadium:1,training:1,medical:1,academy:1,capacity:18000,ticketPrice:35,sponsor:null,sponsorOffers:[]};sponsors();S.youthLeague=null;ensureYouth();news('Kamu resmi menjadi manajer '+club+'.','success');save(true);update();render('dashboard');
+}
+function renderPlayers(){
+ var html='<div class="panel"><h3>📚 Database pemain & riwayat karier</h3><p class="muted small">Data karier tercatat sejak sistem arsip diaktifkan. Atur negara tim nasional setiap pemain.</p>';
+ S.players.forEach(function(p,i){var c=p.careerStats||{},hist=p.seasonArchive||[];html+='<div class="panel"><b>'+esc(p.name)+'</b> <span class="badge">'+p.pos+'</span>'+(p.generatedRecord?' <span class="badge">Simulasi</span>':'')+'<div class="muted small">Usia '+p.age+' • OVR '+p.ovr+' • Potensi '+(p.potential||p.ovr)+'</div><div class="stat"><span>Karier tercatat</span><b>'+(c.apps||0)+' laga • '+(c.goals||0)+' gol • '+(c.assists||0)+' assist</b></div><label>Negara tim nasional</label><select class="select" onchange="setPlayerCountry('+i+',this.value)">'+Object.keys(EUROPE_DATA).map(function(n){return '<option '+((p.nationality||S.leagueCountry)===n?'selected':'')+'>'+esc(n)+'</option>'}).join('')+'</select><details><summary>Riwayat musim ('+hist.length+')</summary>'+hist.slice().reverse().map(function(x){return '<div class="stat"><span>Musim '+x.season+' • '+esc(x.club)+'</span><b>'+x.apps+' laga • '+x.goals+' gol • '+x.assists+' assist</b></div>'}).join('')+'</details></div>'});
+ document.getElementById('screen').innerHTML=html+'</div>';
+}
+function setPlayerNation(i,n){var p=S.players[i];if(p){p.nationality=n;save(true);msg(p.name+' terdaftar untuk timnas '+n+'.')}}
+function createNationalCup(){
+ var countries=Object.keys(EUROPE_DATA).sort(function(a,b){return clubBaseStrength(EUROPE_DATA[b][0])-clubBaseStrength(EUROPE_DATA[a][0])}).slice(0,16);if(!countries.includes(S.leagueCountry))countries[15]=S.leagueCountry;
+ var teams=countries.map(function(n){var players=[],rating=clubBaseStrength(EUROPE_DATA[n][0]);if(n===S.leagueCountry){var pool=S.players.concat(...S.leagueTiers.flatMap(function(a){return a.flatMap(function(t){return S.worldRosters[t.name]||[]})})),seen=new Set();players=pool.filter(function(p){if(p.nationality!==n||seen.has(p.name))return false;seen.add(p.name);return true}).sort(function(a,b){return b.ovr-a.ovr}).slice(0,23)}
+ while(players.length<23){var p=makePlayers(rating,n)[0];p.name='Prospek '+n+' '+(players.length+1);p.nationality=n;p.generatedRecord=true;players.push(p)}
+ return{name:n,strength:rating+Math.random()*6-3,players:players}});
+ teams.sort(function(){return Math.random()-.5});var fx=[];for(var i=0;i<teams.length;i+=2)fx.push({a:teams[i],b:teams[i+1]});
+ S.nationalCompetition={title:S.season%4===0?'Piala Dunia':'Piala Eropa',season:S.season,teams:teams,fixtures:fx,history:[],champion:null,round:'16 Besar'};
+}
+function runNationalCup(){
+ createNationalCup();var c=S.nationalCompetition,guard=0;
+ while(c.fixtures.length&&guard++<5){c.fixtures.forEach(function(f){var x=simulatedGoals(f.a.strength,f.b.strength,1),y=simulatedGoals(f.b.strength,f.a.strength,1);f.x=x;f.y=y;f.winner=x===y?(Math.random()<.5?f.a:f.b):(x>y?f.a:f.b)});
+ c.history.push({round:c.round,results:c.fixtures.map(function(f){return f.a.name+' '+f.x+'-'+f.y+' '+f.b.name+' • '+f.winner.name})});
+ if(c.fixtures.length===1){c.champion=c.fixtures[0].winner.name;break}
+ var w=c.fixtures.map(function(f){return f.winner});c.round=c.fixtures.length===8?'Perempat Final':c.fixtures.length===4?'Semifinal':'Final';c.fixtures=[];for(var j=0;j<w.length;j+=2)if(w[j+1])c.fixtures.push({a:w[j],b:w[j+1]});
+ }
+ S.nationalHistory.unshift({season:c.season,title:c.title,champion:c.champion});S.players.filter(function(p){return p.nationality===S.leagueCountry}).forEach(function(p){p.nationalApps=(p.nationalApps||0)+1});news(c.title+' dimenangkan '+c.champion+'.','success');
+}
+function renderNational(){
+ var list=S.players.filter(function(p){return p.nationality===S.leagueCountry}).sort(function(a,b){return b.ovr-a.ovr}),c=S.nationalCompetition;
+ var html='<div class="panel"><h3>🌍 Tim nasional</h3><div class="stat"><span>Negara</span><b>'+esc(S.leagueCountry)+'</b></div><p class="muted small">Negara timnas dapat diubah pada Database Pemain. Ini menggunakan kewarganegaraan simulasi yang bisa diedit.</p>';
+ list.forEach(function(p){html+='<div class="stat"><span><b>'+esc(p.name)+'</b> • '+PI[p.pos][0]+'<div class="muted small">OVR '+p.ovr+' • Usia '+p.age+' • '+(p.nationalApps||0)+' penampilan</div></span><b>'+(p.nationalApps?'Dipanggil':'Menunggu')+'</b></div>'});
+ html+='</div><div class="panel"><h3>🏆 Turnamen internasional</h3>';
+ if(c)html+='<div class="stat"><span>'+esc(c.title)+' • Musim '+c.season+'</span><b>'+esc(c.champion||'Belum selesai')+'</b></div>'+c.history.map(function(h){return '<div class="stat"><span>'+h.round+'</span><b>'+h.results.map(esc).join(' | ')+'</b></div>'}).join('');
+ else html+='<div class="empty">Piala Eropa berlangsung setiap dua musim dan Piala Dunia setiap empat musim.</div>';
+ html+='</div><div class="panel"><h3>📜 Juara sebelumnya</h3>'+S.nationalHistory.map(function(h){return '<div class="stat"><span>'+esc(h.title)+' • Musim '+h.season+'</span><b>'+esc(h.champion)+'</b></div>'}).join('')+'</div>';document.getElementById('screen').innerHTML=html;
+}
+function renderYouth(){
+ ensureYouth();var y=S.youthLeague,order=y.teams.slice().sort(function(a,b){return b.pts-a.pts||(b.gf-b.ga)-(a.gf-a.ga)});
+ var html='<div class="panel"><h3>🎓 Tim junior U21</h3><p class="muted small">Pemain muda dan cadangan mengikuti kompetisi junior simulasi.</p><div class="stat"><span>Pekan</span><b>'+y.week+'</b></div><table class="table"><tr><th>#</th><th>Tim</th><th>P</th><th>GD</th><th>Pts</th></tr>'+order.map(function(t,i){return '<tr><td>'+(i+1)+'</td><td>'+esc(t.name)+'</td><td>'+t.p+'</td><td>'+(t.gf-t.ga)+'</td><td>'+t.pts+'</td></tr>'}).join('')+'</table></div><div class="panel"><h3>👥 Pemain junior</h3>';
+ y.players.forEach(function(p,i){html+='<div class="stat"><span><b>'+esc(p.name)+'</b> • '+PI[p.pos][0]+'<div class="muted small">Usia '+p.age+' • OVR '+p.ovr+' • Potensi '+(p.potential||p.ovr)+'</div></span><button class="btn" style="width:auto" onclick="promoteJunior('+i+')" '+(p.age>21||S.players.length>=25?'disabled':'')+'>Promosikan</button></div>'});
+ html+='</div><div class="panel"><h3>📅 Hasil junior</h3>'+y.history.slice(0,12).map(function(x){return '<div class="stat">'+esc(x)+'</div>'}).join('')+'</div>';document.getElementById('screen').innerHTML=html;
+}
+function promoteJunior(i){var p=S.youthLeague.players[i];if(!p||p.age>21||S.players.length>=25||S.money<80000){msg('Pemain belum memenuhi syarat atau dana kurang.');return}S.money-=80000;p.id='junior_'+Date.now();p.starter=false;p.contractWeeks=156;S.players.push(p);S.youthLeague.players.splice(i,1);news(p.name+' dipromosikan ke tim senior.','success');save(true);update();render('youth')}
+function renderArchives(){
+ var html='<div class="panel"><h3>🏅 Lemari trofi</h3>'+(S.trophyCabinet.length?S.trophyCabinet.map(function(t){return '<div class="stat"><span>'+esc(t.type)+'<div class="muted small">'+esc(t.club)+' • Musim '+t.season+'</div></span>🏆</div>'}).join(''):'<div class="empty">Belum ada trofi.</div>')+'</div><div class="panel"><h3>📆 Arsip musim</h3>';
+ S.seasonArchive.forEach(function(x){html+='<div class="stat"><span>Musim '+x.season+' • '+esc(x.club)+' • Divisi '+x.division+'</span><b>Posisi '+x.position+'</b></div>'});
+ html+='</div><div class="panel"><h3>⚽ Rekor pemain</h3>'+S.players.slice().sort(function(a,b){return (b.careerStats.goals||0)-(a.careerStats.goals||0)}).slice(0,10).map(function(p,i){return '<div class="stat"><span>'+(i+1)+'. '+esc(p.name)+' • '+(p.careerStats.apps||0)+' laga</span><b>'+(p.careerStats.goals||0)+' gol</b></div>'}).join('')+'</div>';document.getElementById('screen').innerHTML=html;
+}
+function renderSaves(){
+ var html='<div class="panel"><h3>💾 Slot penyimpanan</h3><p class="muted small">Lima slot lokal dan ekspor/impor file JSON.</p><label>Pilih slot</label><select id="saveSlot" class="select">'+[1,2,3,4,5].map(function(i){return '<option value="'+i+'">Slot '+i+'</option>'}).join('')+'</select><div class="cols"><button class="btn" onclick="saveCareerSlot()">Simpan</button><button class="btn alt" onclick="loadCareerSlot()">Muat</button></div><button class="btn alt" onclick="exportCareer()">Ekspor JSON</button><label>Impor JSON</label><input id="careerImport" class="select" type="file" accept=".json,application/json" onchange="importCareer(this)"></div><div class="panel"><h3>Status slot</h3>';
+ [1,2,3,4,5].forEach(function(i){var d=null;try{d=JSON.parse(localStorage.getItem('isekaiFM_slot_'+i)||'null')}catch(e){}html+='<div class="stat"><span>Slot '+i+'<div class="muted small">'+(d?esc(d.club)+' • Musim '+d.season:'Kosong')+'</div></span><b>'+(d?'Tersimpan':'—')+'</b></div>'});
+ document.getElementById('screen').innerHTML=html+'</div>';
+}
+function saveSlot(){var i=document.getElementById('saveSlot').value;try{localStorage.setItem('isekaiFM_slot_'+i,JSON.stringify(S));msg('Karier disimpan di Slot '+i+'.');render('saves')}catch(e){msg('Penyimpanan slot gagal.')}}
+function loadSlot(){var i=document.getElementById('saveSlot').value,d=null;try{d=JSON.parse(localStorage.getItem('isekaiFM_slot_'+i)||'null')}catch(e){}if(!d||!d.league||!d.players){msg('Slot kosong atau rusak.');return}if(!confirm('Muat Slot '+i+'?'))return;S=d;init();save(true);update();render('dashboard')}
+function exportCareer(){try{var blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='isekailife-karier.json';a.click();URL.revokeObjectURL(url);msg('File karier diekspor.')}catch(e){msg('Ekspor tidak tersedia.')}}
+function importCareer(input){var file=input&&input.files&&input.files[0];if(!file)return;var reader=new FileReader();reader.onload=function(){try{var d=JSON.parse(reader.result);if(!d.league||!d.players||!d.club)throw new Error('File tidak valid.');if(!confirm('Ganti karier aktif dengan file ini?'))return;S=d;init();save(true);update();render('dashboard')}catch(e){msg('Impor gagal: '+e.message)}};reader.onerror=function(){msg('File tidak dapat dibaca.')};reader.readAsText(file)}
+function render(tab){
+ if(tab==='positions'){document.getElementById('screen').innerHTML=positionGuide();return}
+ if(tab==='career'){renderCareer();return}
+ if(tab==='facilities'){renderFacilities();return}
+ if(tab==='divisions'){renderDivisions();return}
+ if(tab==='players'){renderPlayers();return}
+ if(tab==='national'){renderNational();return}
+ if(tab==='youth'){renderYouth();return}
+ if(tab==='archives'){renderArchives();return}
+ if(tab==='saves'){renderSaves();return}
+ var result=R(tab),screen=document.getElementById('screen');if(screen&&(tab==='squad'||tab==='tactics'))screen.insertAdjacentHTML('beforeend',positionGuide());return result;
+}
+function show(tab,button){
+ document.querySelectorAll('.nav button').forEach(function(b){b.classList.remove('on')});if(button)button.classList.add('on');
+ if(S.managerUnemployed&&['dashboard','squad','tactics','league','market','finance','cup','staff'].includes(tab)){render('career');return}render(tab);
+}
+function finish(reset){
+ var season=S.season,rank=sorted().map(function(t){return t.name});archive();S.leagueTiers[S.activeTier]=S.league;
+ F(reset);
+ if(S.season!==season){
+  promote(rank);ensureYouth();juniorRound();if(S.season%2===0)runNationalCup();
+  if(S.boardConfidence<=0&&!S.managerUnemployed){S.managerUnemployed=true;news('Dewan direksi memecatmu. Cari klub baru.','warning')}
+  save(true);update();render('dashboard');
+ }
+}
+function process(){P();economy();juniorRound();save(true)}
+function apply(m){track(m);return A(m)}
+function choose(){var r=C.apply(this,arguments);init();S.managerUnemployed=false;save(true);return r}
+function initNav(){
+ var nav=document.querySelector('.nav');if(nav&&!document.getElementById('navCareerPlus'))nav.insertAdjacentHTML('beforeend',
+ '<button id="navCareerPlus" onclick="show(&quot;career&quot;,this)">👔 Karier</button>'+
+ '<button onclick="show(&quot;facilities&quot;,this)">🏟️ Fasilitas</button>'+
+ '<button onclick="show(&quot;divisions&quot;,this)">🏆 Divisi</button>'+
+ '<button onclick="show(&quot;national&quot;,this)">🌍 Timnas</button>'+
+ '<button onclick="show(&quot;players&quot;,this)">👥 Database</button>'+
+ '<button onclick="show(&quot;archives&quot;,this)">🏅 Arsip</button>'+
+ '<button onclick="show(&quot;youth&quot;,this)">🎓 Junior</button>'+
+ '<button onclick="show(&quot;saves&quot;,this)">💾 Simpanan</button>'+
+ '<button onclick="show(&quot;positions&quot;,this)">📍 Posisi</button>');
+}
+var css=document.createElement('style');css.textContent='.nav{grid-template-columns:repeat(3,minmax(0,1fr))}.nav button{min-height:42px;padding:8px 3px;font-size:12px}.fmPitch{background:linear-gradient(180deg,#286b49,#17452f);border:2px solid #a4d7ad;border-radius:12px;padding:10px;margin:10px 0;color:white;text-align:center}.fmRow{display:flex;justify-content:space-around;gap:4px;padding:8px 0}.fmRow span{background:#effaf1;color:#173b29;border-radius:20px;padding:5px 7px;font-size:11px;font-weight:900}.fmPosGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.fmPosCard{background:#0e1d16;padding:9px;border-radius:9px}.fmPosCard b{font-size:13px}.fmPosCard .small{margin-top:4px}@media(min-width:700px){.nav{grid-template-columns:repeat(6,minmax(0,1fr))}}';document.head.appendChild(css);
+window.render=render;window.show=show;window.finishSeason=finish;finishSeason=finish;window.processClubWeek=process;processClubWeek=process;window.applyLiveResult=apply;applyLiveResult=apply;window.chooseClub=choose;chooseClub=choose;
+window.upgradeFacility=upgrade;window.setTicketPrice=setPrice;window.signSponsor=signSponsor;window.resignFromClub=resign;window.updateJobCountry=updateJobCountry;window.applyForJob=applyJob;window.setPlayerCountry=setPlayerNation;window.promoteJunior=promoteJunior;
+window.saveCareerSlot=saveSlot;window.loadCareerSlot=loadSlot;window.exportCareer=exportCareer;window.importCareer=importCareer;
+init();initNav();if(S&&S.manager&&S.leagueCountry){news('Sistem karier lanjutan dan panduan posisi telah diaktifkan.','success');save(true)}
+})();
+</script>
+
 </body></html>
