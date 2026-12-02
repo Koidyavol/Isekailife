@@ -231,7 +231,23 @@ function matchTactics(side){
   passing:ai.passing||(style==='Penguasaan bola'?'Pendek':style==='Serangan balik'?'Langsung':'Campuran'),
   tackling:ai.tackling||'Normal',counterPress:!!ai.counterPress,timeWasting:ai.timeWasting||'Normal'};
 }
-function matchSideStrength(side){let m=S.liveMatch,userSide=m.f.a===0?0:1;return (side===userSide?m.our:m.opp)+(side===0?1.4:0)}
+function matchSideStrength(side){
+ let m=S.liveMatch,userSide=m.f.a===0?0:1,t=matchTactics(side),bias=0;
+ if(t.mentality==='Sangat menyerang')bias+=1.7;
+ else if(t.mentality==='Serang')bias+=.9;
+ else if(t.mentality==='Bertahan')bias-=.35;
+ else if(t.mentality==='Sangat bertahan')bias-=.8;
+ if(t.style==='Penguasaan bola')bias+=.45;
+ if(t.style==='Pressing')bias+=.45;
+ if(t.style==='Serangan balik')bias+=.35;
+ if(t.pressing==='Tinggi')bias+=.3;
+ if(t.pressing==='Ekstrem')bias+=.5;
+ if(t.defensiveLine==='Tinggi')bias+=.2;
+ if(t.defensiveLine==='Rendah')bias-=.12;
+ if(t.passing==='Pendek'&&t.style==='Penguasaan bola')bias+=.25;
+ if(t.passing==='Langsung'&&t.style==='Serangan balik')bias+=.25;
+ return (side===userSide?m.our:m.opp)+bias+(side===0?1.4:0);
+}
 function simulatedGoals(attack,defense,homeBonus=0){let lambda=Math.max(.25,Math.min(3.2,1.25+(attack-defense+homeBonus)/24)),limit=Math.exp(-lambda),k=0,p=1;do{k++;p*=Math.random()}while(p>limit&&k<8);return k-1}
 function recordFixtureResult(f,x,y){if(!f||f.done)return;let home=S.league[f.a],away=S.league[f.b];f.done=true;f.homeGoals=x;f.awayGoals=y;home.p++;away.p++;home.gf+=x;home.ga+=y;away.gf+=y;away.ga+=x;if(x>y){home.w++;home.pts+=3;away.l++}else if(x===y){home.d++;home.pts++;away.d++;away.pts++}else{home.l++;away.w++;away.pts+=3}S.history.push(home.name+' '+x+'-'+y+' '+away.name);if(S.history.length>150)S.history=S.history.slice(-150)}
 function matchProbabilityProfile(tactics,defTactics,m,side,op){
@@ -242,19 +258,28 @@ function matchProbabilityProfile(tactics,defTactics,m,side,op){
  if(defTactics.counterPress&&m.transitionSide===side)pressing+=.05;
  if(defTactics.defensiveLine==='Tinggi')pressing+=.018;
  if(defTactics.defensiveLine==='Rendah')pressing-=.012;
+ var attackMentality=tactics.mentality==='Sangat menyerang'?.065:tactics.mentality==='Serang'?.035:tactics.mentality==='Bertahan'?-.015:tactics.mentality==='Sangat bertahan'?-.035:0;
+ var defensiveMentality=defTactics.mentality==='Sangat bertahan'?.035:defTactics.mentality==='Bertahan'?.018:defTactics.mentality==='Sangat menyerang'?-.025:0;
  var wasting=!!(tactics.timeWasting==='Sering'&&m.minute>=70&&m.score[side]>m.score[op]);
  var wideLimit=Math.max(.015,Math.min(.14,.04+width+(direct?.012:short?-.008:0)));
  var dribbleLimit=Math.max(.055,Math.min(.19,.09+width+(short?.012:direct?-.01:0)));
  var pressLimit=Math.max(.08,Math.min(.30,.13+pressing));
- var possessionLimit=Math.max(.42,Math.min(.82,.60+(tactics.style==='Penguasaan bola'?.07:0)+(short?.045:direct?-.045:0)+(wasting?.09:0)));
- var shotLimit=Math.max(.12,Math.min(.24,.19+(direct?.018:short?-.012:0)-(wasting?.04:0)));
+ var possessionLimit=Math.max(.42,Math.min(.82,.60+(tactics.style==='Penguasaan bola'?.07:0)+(short?.045:direct?-.045:0)+(wasting?.09:0)+(tactics.mentality==='Bertahan'?.025:tactics.mentality==='Sangat bertahan'?.045:0)));
+ var shotLimit=Math.max(.12,Math.min(.27,.19+(direct?.018:short?-.012:0)+attackMentality+defensiveMentality-(wasting?.04:0)));
  return {wideLimit:wideLimit,dribbleLimit:dribbleLimit,pressLimit:pressLimit,possessionLimit:possessionLimit,shotLimit:shotLimit,wasting:wasting,direct:direct};
 }
 function advanceMatch(){
  let m=S.liveMatch;if(!m||m.done)return;
  let target=Math.min(90,m.minute+1);
  while(m.minute<target){
-  m.minute++;[0,1].forEach(team=>matchPlayers(team).forEach(p=>{m.energy[team][p.id]=Math.max(50,(m.energy[team][p.id]??100)-(.16+Math.max(0,70-(p.stamina||p.ovr))*0.002));let row=matchStat(team,p);if(row)row.minutes=(row.minutes||0)+1}));automaticSubstitutions(m);let side=m.ballSide,op=1-side,tactics=matchTactics(side),defTactics=matchTactics(op),roll=Math.random();
+  m.minute++;[0,1].forEach(team=>{let teamTactics=matchTactics(team);matchPlayers(team).forEach(p=>{
+   let pressingLoad=teamTactics.pressing==='Ekstrem'?.13:teamTactics.pressing==='Tinggi'?.07:teamTactics.pressing==='Rendah'?-.025:0;
+   let tempoLoad=teamTactics.tempo==='Cepat'?.045:teamTactics.tempo==='Lambat'?-.025:0;
+   let mentalityLoad=teamTactics.mentality==='Sangat menyerang'?.025:teamTactics.mentality==='Sangat bertahan'?-.015:0;
+   let staminaLoad=.16+Math.max(0,70-(p.stamina||p.ovr))*0.002+pressingLoad+tempoLoad+mentalityLoad;
+   m.energy[team][p.id]=Math.max(35,(m.energy[team][p.id]??100)-Math.max(.07,staminaLoad));
+   let row=matchStat(team,p);if(row)row.minutes=(row.minutes||0)+1;
+  })});automaticSubstitutions(m);let side=m.ballSide,op=1-side,tactics=matchTactics(side),defTactics=matchTactics(op),roll=Math.random();
   if(tactics.tempo==='Cepat')roll=Math.max(0,roll-.025);else if(tactics.tempo==='Lambat')roll=Math.min(.999,roll+.025);
   let sideName=matchSideName(side),opName=matchSideName(op);
   m.possession[side]++;
