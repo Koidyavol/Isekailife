@@ -341,10 +341,11 @@ function ageCareerSquad(list,isUser,index){
  retired.forEach(function(p){list.splice(list.indexOf(p),1)});
  if(!isUser&&index>0){
   while(list.length<16){
-   let fresh=makePlayers(S.league[index].strength)[0];
+   let fresh=makePlayers(S.league[index].strength)[11];
    fresh.id='club'+index+'_regen_'+S.season+'_'+list.length+'_'+Math.floor(Math.random()*9999);
-   fresh.name=first[Math.floor(Math.random()*first.length)]+' '+S.league[index].name.split(' ').slice(-1)[0];
-   fresh.fromClub=index;fresh.starter=false;fresh.age=17+Math.floor(Math.random()*4);fresh.potential=Math.min(99,fresh.ovr+12+Math.floor(Math.random()*12));list.push(fresh);
+   fresh.name=generatedPlayerName(fresh.pos,new Set(list.map(function(p){return p.name})));
+   fresh.generatedRecord=true;fresh.fromClub=index;fresh.starter=false;
+   fresh.age=17+Math.floor(Math.random()*4);fresh.potential=Math.min(99,fresh.ovr+12+Math.floor(Math.random()*12));list.push(fresh);
   }
   refreshClubRosterStrength(index);
  }
@@ -454,7 +455,7 @@ function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
 function shuffle(a){var b=a.slice();for(var i=b.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=b[i];b[i]=b[j];b[j]=t}return b}
 function news(text,type){if(!S)return;S.inbox=S.inbox||[];S.inbox.unshift({id:'news_'+Date.now()+'_'+Math.floor(Math.random()*99999),text:String(text),type:type||'info',season:S.season||1,week:S.week||1,read:false});if(S.inbox.length>90)S.inbox.length=90}
 function initPlayer(p){if(!p)return;if(typeof p.contractWeeks!=='number')p.contractWeeks=104;if(typeof p.contractDemand!=='number')p.contractDemand=Math.round((p.wage||8000)*1.12);if(typeof p.developmentXP!=='number')p.developmentXP=0;if(typeof p.agentFee!=='number')p.agentFee=Math.round((p.wage||8000)*1.5);if(!p.agentName)p.agentName=first[Math.floor(Math.random()*first.length)]+' '+['Management','Sports','Group'][Math.floor(Math.random()*3)];if(!p.seasonStats)p.seasonStats={apps:0,goals:0,assists:0,yellowCards:0,redCards:0,ratingsTotal:0,avgRating:0}}
-function makeProspects(){var used=allCareerPlayerNames();return Array.from({length:6},function(_,i){var pos=['GK','DC','DL','DR','DM','MC','ML','MR','AML','AMC','AMR','ST'][Math.floor(Math.random()*12)],o=42+Math.floor(Math.random()*19)+Math.min(6,S.rep||0),name=generatedPlayerName(pos,used);return{id:'academy_'+(S.season||1)+'_'+i+'_'+Math.floor(Math.random()*9999),name:name,pos:pos,ovr:o,potential:clamp(o+14+Math.floor(Math.random()*18),o,99),age:15+Math.floor(Math.random()*4),wage:Math.round(1800+o*o*1.1),contractWeeks:156,contractDemand:Math.round(1800+o*o*1.25),fitness:100,morale:75,attrs:makeAttr(o),starter:false,injuryWeeks:0,banWeeks:0,seasonStats:{apps:0,goals:0,assists:0,yellowCards:0,redCards:0,ratingsTotal:0,avgRating:0},developmentXP:0}})}
+function makeProspects(){var used=allCareerPlayerNames();return Array.from({length:6},function(_,i){var pos=['GK','DC','DL','DR','DM','MC','ML','MR','AML','AMC','AMR','ST'][Math.floor(Math.random()*12)],o=42+Math.floor(Math.random()*19)+Math.min(6,S.rep||0),name=generatedPlayerName(pos,used);return{id:'academy_'+(S.season||1)+'_'+i+'_'+Math.floor(Math.random()*9999),name:name,pos:pos,generatedRecord:true,ovr:o,potential:clamp(o+14+Math.floor(Math.random()*18),o,99),age:15+Math.floor(Math.random()*4),wage:Math.round(1800+o*o*1.1),contractWeeks:156,contractDemand:Math.round(1800+o*o*1.25),fitness:100,morale:75,attrs:makeAttr(o),starter:false,injuryWeeks:0,banWeeks:0,seasonStats:{apps:0,goals:0,assists:0,yellowCards:0,redCards:0,ratingsTotal:0,avgRating:0},developmentXP:0}})}
 function ensure(){
  if(!S||!Array.isArray(S.league)||!S.league.length)return;
  if(S.continental&&S.continental.competitions)Object.keys(S.continental.competitions).forEach(function(k){var comp=S.continental.competitions[k];(comp.fixtures||[]).forEach(function(f){if(!f.scheduledWeek)f.scheduledWeek=europeScheduleWeek(f.stage,f.round,f.roundLabel)})});
@@ -1080,6 +1081,33 @@ function ensureYouth(){
  var young=S.players.filter(function(p){return p.age<=21||!p.starter}).slice(0,18);
  while(young.length<18){var p=makePlayers(48,S.club)[0];p.name=first[Math.floor(Math.random()*first.length)]+' Academy';p.age=16+Math.floor(Math.random()*5);p.potential=Math.min(99,p.ovr+18);young.push(p)}
  S.youthLeague={teams:teams,fixtures:makeSchedule(teams.length),week:1,history:[],players:young};
+}
+function normalizeSimulatedPlayerNames(){
+ if(!S)return;
+ var all=[],refs=new Set();
+ function collect(list,forceGenerated){
+  (list||[]).forEach(function(p){
+   if(!p||refs.has(p))return;refs.add(p);
+   if(forceGenerated)p.generatedRecord=true;
+   all.push(p);
+  });
+ }
+ collect(S.players,false);
+ (S.clubRosters||[]).forEach(function(r){collect(r,false)});
+ Object.keys(S.worldRosters||{}).forEach(function(k){collect(S.worldRosters[k],false)});
+ collect(S.freeAgents,false);
+ if(S.academy)collect(S.academy.prospects,true);
+ if(S.youthLeague)collect(S.youthLeague.players,true);
+ var used=new Set();
+ all.filter(function(p){return !p.generatedRecord}).forEach(function(p){if(p.name)used.add(String(p.name).toLowerCase())});
+ all.filter(function(p){return !!p.generatedRecord}).forEach(function(p){
+  var key=String(p.name||'').toLowerCase();
+  if(!key||used.has(key)||RESERVED_REAL_NAMES.has(key)){
+   p.name=generatedPlayerName(p.pos,new Set(Array.from(used)));
+   key=String(p.name).toLowerCase();
+  }
+  used.add(key);
+ });
 }
 function init(){
  if(!S||!S.league||!S.league.length)return;
