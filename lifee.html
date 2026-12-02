@@ -368,7 +368,8 @@ const LIFE_LOCATIONS=[
  {id:'cafe',name:'Kawasan Kafe',type:'Sosial',description:'Tempat bertemu dan bersantai.'},
  {id:'workshop',name:'Kawasan Industri',type:'Pekerjaan',description:'Bengkel, manufaktur, dan pekerjaan teknis.'},
  {id:'park',name:'Taman Kota',type:'Sosial',description:'Ruang terbuka untuk berolahraga dan bertemu warga.'},
- {id:'news',name:'Pusat Media',type:'Pekerjaan',description:'Kantor berita dan industri kreatif.'}
+ {id:'news',name:'Pusat Media',type:'Pekerjaan',description:'Kantor berita dan industri kreatif.'},
+ {id:'court',name:'Pengadilan Kota',type:'Layanan publik',description:'Tempat penyelesaian kasus dan keputusan hukum dalam simulasi.'}
 ];
 function locationForJob(jobId){
  if(['doctor','nurse'].includes(jobId))return 'clinic';
@@ -594,6 +595,8 @@ function makeEvent(){
   ['Keluarga membutuhkan bantuan','Salah satu anggota keluarga membutuhkan perhatianmu.',['Bantu semampunya','Atur keuangan dulu'],[{money:-500000,stats:{happiness:5},parent:3},{stats:{discipline:3,stress:-2}}]],
   ['Acara komunitas','Warga mengadakan kegiatan lingkungan.',['Ikut membantu','Beristirahat'],[{stats:{reputation:4,happiness:4},friend:4},{stats:{health:3,stress:-4}}]]
  ];
+ if(G.age>=18&&G.crimeRecord&&G.crimeRecord.length){pool.push(['Masa lalu kembali muncul','Catatan lama kembali menjadi bahan pembicaraan. Kamu mendapat kesempatan untuk memperbaiki reputasi.',['Ikuti program pemulihan','Fokus pada kegiatan pribadi'],[{stats:{reputation:4,stress:-3},crimeHeat:-8},{stats:{happiness:2,stress:2}}]])}
+ if(G.age>=18&&G.crimeHeat>=35){pool.push(['Pemeriksaan kasus','Ada pemeriksaan administratif terkait riwayat kasus dalam simulasi.',['Bekerja sama dalam proses hukum','Minta pendampingan resmi'],[{stats:{reputation:2,stress:2},crimeHeat:-10},{stats:{stress:-2},crimeHeat:-5}]])}
  const unused=pool.filter(p=>!G.eventHistory.includes(G.age+':'+p[0]));const chosen=pick(unused.length?unused:pool);
  G.eventHistory.push(G.age+':'+chosen[0]);
  return {title:chosen[0],text:chosen[1],choices:chosen[2].map((label,i)=>({label,effect:chosen[3][i]}))};
