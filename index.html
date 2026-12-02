@@ -1152,6 +1152,8 @@ if(S&&S.manager&&S.leagueCountry&&S.fmxVersion!==1){S.fmxVersion=1;news('Sistem 
 "use strict";
 /* FM_WORLD_EXPANSION_V3 */
 var R=window.render,F=finishSeason,P=processClubWeek,A=applyLiveResult,C=window.chooseClub;
+var ensure=window.ensure;
+if(typeof ensure!=='function')throw new Error('Shared game initializer is unavailable.');
 var PI={
 GK:['Penjaga Gawang','Di depan gawang sendiri','Menghalau tembakan dan menjaga gawang.'],
 DL:['Bek Kiri','Sisi kiri barisan belakang','Menghentikan serangan dari sisi kiri.'],
