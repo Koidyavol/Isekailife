@@ -310,6 +310,7 @@ function initPlayer(p){if(!p)return;if(typeof p.contractWeeks!=='number')p.contr
 function makeProspects(){var used=allCareerPlayerNames();return Array.from({length:6},function(_,i){var pos=['GK','DC','DL','DR','DM','MC','ML','MR','AML','AMC','AMR','ST'][Math.floor(Math.random()*12)],o=42+Math.floor(Math.random()*19)+Math.min(6,S.rep||0),name=realNameForPosition(pos,used);return{id:'academy_'+(S.season||1)+'_'+i+'_'+Math.floor(Math.random()*9999),name:name,pos:pos,ovr:o,potential:clamp(o+14+Math.floor(Math.random()*18),o,99),age:15+Math.floor(Math.random()*4),wage:Math.round(1800+o*o*1.1),contractWeeks:156,contractDemand:Math.round(1800+o*o*1.25),fitness:100,morale:75,attrs:makeAttr(o),starter:false,injuryWeeks:0,banWeeks:0,seasonStats:{apps:0,goals:0,assists:0,yellowCards:0,redCards:0,ratingsTotal:0,avgRating:0},developmentXP:0}})}
 function ensure(){
  if(!S||!Array.isArray(S.league)||!S.league.length)return;
+ if(S.continental&&S.continental.competitions)Object.keys(S.continental.competitions).forEach(function(k){var comp=S.continental.competitions[k];(comp.fixtures||[]).forEach(function(f){if(!f.scheduledWeek)f.scheduledWeek=europeScheduleWeek(f.stage,f.round,f.roundLabel)})});
  S.inbox=S.inbox||[];S.aiTransferLog=S.aiTransferLog||[];S.aiWindowsDone=S.aiWindowsDone||[];S.aiOffers=S.aiOffers||[];S.freeAgents=S.freeAgents||[];S.playerRoles=S.playerRoles||{};
  S.trainingFocus=S.trainingFocus||'Seimbang';S.trainingIntensity=S.trainingIntensity||'Normal';
  S.advancedTactics=S.advancedTactics||{mentality:'Seimbang',pressing:'Standar',defensiveLine:'Normal',passing:'Campuran',tackling:'Normal',counterPress:false,timeWasting:'Normal'};
@@ -502,13 +503,14 @@ function worldClubs(){
  Object.keys(EUROPE_DATA||{}).forEach(function(country){(EUROPE_DATA[country]||[]).forEach(function(name){if(local.has(name)||name===S.club)return;var base=typeof clubBaseStrength==='function'?clubBaseStrength(name):58;all.push({id:'world_'+all.length+'_'+name.toLowerCase().replace(/[^a-z0-9]+/g,'_'),name:name,country:country,strength:clamp(base+Math.floor(Math.random()*5)-2,45,94),style:['Seimbang','Pressing','Penguasaan bola','Serangan balik'][Math.floor(Math.random()*4)]})})});
  return all.sort(function(a,b){return b.strength-a.strength});
 }
+function europeScheduleWeek(stage,round,label){var max=Math.max(1,...(S.fixtures||[]).map(function(f){return f.round||1}));if(stage==='group')return clamp(Math.round(max*(round||1)/8),1,max);var ratios={'16 Besar':.81,'Perempat Final':.86,'Semifinal':.91,'Final':.96};return clamp(Math.round(max*(ratios[label]||.81)),1,max)}
 function groupFixtures(c){
  var fixtures=[];
  c.groups.forEach(function(g,gi){
   var rounds=[[[0,3],[1,2]],[[0,2],[3,1]],[[0,1],[2,3]]];
   rounds.forEach(function(list,ri){list.forEach(function(pair,mi){
-   fixtures.push({id:c.key+'_g_'+gi+'_'+(ri+1)+'_'+mi,a:g[pair[0]],b:g[pair[1]],stage:'group',group:gi,round:ri+1,done:false});
-   fixtures.push({id:c.key+'_g_'+gi+'_'+(ri+4)+'_'+mi,a:g[pair[1]],b:g[pair[0]],stage:'group',group:gi,round:ri+4,done:false});
+   fixtures.push({id:c.key+'_g_'+gi+'_'+(ri+1)+'_'+mi,a:g[pair[0]],b:g[pair[1]],stage:'group',group:gi,round:ri+1,scheduledWeek:europeScheduleWeek('group',ri+1),done:false});
+   fixtures.push({id:c.key+'_g_'+gi+'_'+(ri+4)+'_'+mi,a:g[pair[1]],b:g[pair[0]],stage:'group',group:gi,round:ri+4,scheduledWeek:europeScheduleWeek('group',ri+4),done:false});
   })});
  });
  return fixtures.sort(function(a,b){return a.round-b.round||a.group-b.group});
@@ -524,11 +526,11 @@ function euroSim(c,f){
  if(f.stage==='group'){a.p++;b.p++;a.gf+=x;a.ga+=y;b.gf+=y;b.ga+=x;if(x>y){a.w++;a.pts+=3;b.l++}else if(x===y){a.d++;a.pts++;b.d++;b.pts++}else{b.w++;b.pts+=3;a.l++}}
  else{if(x===y){var win=a.strength+Math.random()*20>=b.strength+Math.random()*20?a:b;f.penalties=win===a?[5,4]:[4,5];f.winner=win.id}else f.winner=x>y?a.id:b.id}
 }
-function pendingEurope(c){var userId='user_'+S.season;return c&&c.fixtures.find(function(f){return !f.done&&(f.a===userId||f.b===userId)})||null}
+function pendingEurope(c){var userId='user_'+S.season;return c&&c.fixtures.find(function(f){return !f.done&&(f.a===userId||f.b===userId)&&(!f.scheduledWeek||S.week>=f.scheduledWeek)})||null}
 function makeKnockout(c,winners,runners){
  var fixtures=[];
- if(c.stage==='Grup'){for(var i=0;i<8;i++)fixtures.push({id:c.key+'_r16_'+i,a:winners[i].id,b:runners[(i+1)%8].id,stage:'knockout',roundLabel:'16 Besar',done:false});c.stage='16 Besar'}
- else{var label=c.stage==='16 Besar'?'Perempat Final':c.stage==='Perempat Final'?'Semifinal':'Final';for(var j=0;j<winners.length/2;j++)fixtures.push({id:c.key+'_'+label.replace(/\s/g,'_')+'_'+j,a:winners[j*2].id,b:winners[j*2+1].id,stage:'knockout',roundLabel:label,done:false});c.stage=label}
+ if(c.stage==='Grup'){for(var i=0;i<8;i++)fixtures.push({id:c.key+'_r16_'+i,a:winners[i].id,b:runners[(i+1)%8].id,stage:'knockout',roundLabel:'16 Besar',scheduledWeek:europeScheduleWeek('knockout',c.round+1,'16 Besar'),done:false});c.stage='16 Besar'}
+ else{var label=c.stage==='16 Besar'?'Perempat Final':c.stage==='Perempat Final'?'Semifinal':'Final';for(var j=0;j<winners.length/2;j++)fixtures.push({id:c.key+'_'+label.replace(/\s/g,'_')+'_'+j,a:winners[j*2].id,b:winners[j*2+1].id,stage:'knockout',roundLabel:label,scheduledWeek:europeScheduleWeek('knockout',c.round+1,label),done:false});c.stage=label}
  c.fixtures=fixtures;c.round++;
 }
 function progressEurope(c){
