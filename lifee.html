@@ -36,7 +36,7 @@ footer{text-align:center;color:#69758a;font-size:11px;padding:17px 4px 4px}
  </div>
  <div class="stats" id="stats"></div>
  <nav class="nav" id="nav">
-  <button class="active" data-tab="home">🏠 Hidup</button><button data-tab="activity">✨ Aktivitas</button><button data-tab="school">📚 Pendidikan</button><button data-tab="career">💼 Karier</button><button data-tab="people">👥 Hubungan</button><button data-tab="economy">💰 Keuangan</button><button data-tab="world">🌍 Dunia</button><button data-tab="city">🏙️ Kota</button><button data-tab="history">📖 Riwayat</button>
+  <button class="active" data-tab="home">🏠 Hidup</button><button data-tab="activity">✨ Aktivitas</button><button data-tab="school">📚 Pendidikan</button><button data-tab="career">💼 Karier</button><button data-tab="people">👥 Hubungan</button><button data-tab="crime">🕶️ Dunia kriminal</button><button data-tab="economy">💰 Keuangan</button><button data-tab="world">🌍 Dunia</button><button data-tab="city">🏙️ Kota</button><button data-tab="history">📖 Riwayat</button>
  </nav>
  <section id="view"></section>
 </main>
@@ -150,7 +150,7 @@ function render(){
  document.getElementById('view').innerHTML=(views[tab]||homeHTML)();saveGame(true);
 }
 function checkAchievements(){
- const items=[['Dewasa',G.age>=18],['Sarjana',G.education>=3],['Karier pertama',!!G.job],['Keluarga baru',G.married],['Orang tua',G.children.length>0],['Pemilik rumah',G.properties.length>0],['Mapan',G.money+G.bank>=100000000],['Senior',G.age>=60]];
+ const items=[['Dewasa',G.age>=18],['Sarjana',G.education>=3],['Karier pertama',!!G.job],['Keluarga baru',G.married],['Orang tua',G.children.length>0],['Pemilik rumah',G.properties.length>0],['Mapan',G.money+G.bank>=100000000],['Senior',G.age>=60],['Mengenal dunia kriminal',G.crimeXP>0],['Catatan kriminal',G.crimeRecord.length>0],['Pernah dipenjara',G.prisonYears>0||G.crimeRecord.some(r=>r.sentence>0)],['Meninggalkan dunia kriminal',G.rehabCount>0&&G.crimeHeat<=10]];
  for(const item of items){if(item[1]&&!G.achievements.includes(item[0])){G.achievements.push(item[0]);addLog('Pencapaian terbuka: '+item[0]+'.')}}
 }
 function relationFor(n){return G.relationships.find(r=>r.id===n.id)}
@@ -237,7 +237,7 @@ function chooseEvent(i){
  if(!G||!G.pendingEvent)return;const choice=G.pendingEvent.choices[i];if(!choice)return;const e=choice.effect||{};
  Object.entries(e.stats||{}).forEach(([k,v])=>{if(k in G)G[k]=clamp(G[k]+v)});
  if(e.money)G.money+=e.money;if(e.parent)G.parents.forEach(p=>{if(p.alive!==false)p.relation=clamp(p.relation+e.parent)});
- if(e.friend&&G.relationships.length){const r=pick(G.relationships);r.relation=clamp(r.relation+e.friend)}
+ if(e.friend&&G.relationships.length){const r=pick(G.relationships);r.relation=clamp(r.relation+e.friend)}if(e.crimeHeat)G.crimeHeat=clamp(G.crimeHeat+e.crimeHeat);
  addLog('Keputusanmu: '+choice.label+'. '+(e.money?((e.money>0?'Menerima ':'Mengeluarkan ')+fmt(Math.abs(e.money))):''));G.pendingEvent=null;render();notify('Keputusan dicatat.');
 }
 function useAction(label){if(G.actionUsed){notify('Aktivitas tahun ini sudah digunakan. Naikkan usia untuk giliran berikutnya.');return false}if(G.pendingEvent){notify('Selesaikan kejadian tahun ini terlebih dahulu.');return false}if(G.lifeEnded)return false;G.actionUsed=true;G.actionLabel=label;return true}
@@ -423,6 +423,7 @@ function ensureWorldSystems(){
  G.stress=clamp(G.stress??24);G.energy=clamp(G.energy??82);G.reputation=clamp(G.reputation??10);
  G.dialogue=G.dialogue||null;G.memories=G.memories||[];G.familyTree=G.familyTree||[];G.visitCount=G.visitCount||0;G.inheritancePaid=!!G.inheritancePaid;
  G.locationId=G.locationId||'home';G.workPerformance=clamp(G.workPerformance??55);
+ G.crimeXP=Math.max(0,Number(G.crimeXP)||0);G.crimeHeat=clamp(G.crimeHeat??0);G.crimeRecord=G.crimeRecord||[];G.crimeCase=G.crimeCase||null;G.prisonYears=Math.max(0,Number(G.prisonYears)||0);G.crimeNetwork=!!G.crimeNetwork;G.crimeEarnings=Math.max(0,Number(G.crimeEarnings)||0);G.lastCrimeAge=Number.isFinite(G.lastCrimeAge)?G.lastCrimeAge:-999;G.rehabCount=Math.max(0,Number(G.rehabCount)||0);
  G.world=G.world||[];
  while(G.world.length<80){const age=rand(0,76),gender=Math.random()<.5?'Laki-laki':'Perempuan';G.world.push(upgradeNpc(makeNpc(age,gender)))}
  G.world.forEach(upgradeNpc);
@@ -540,20 +541,21 @@ function promotionCheck(){
  }
 }
 function ageUp(){
- if(!G||G.lifeEnded)return;if(G.pendingEvent){notify('Selesaikan kejadian tahun ini terlebih dahulu.');return}
+ if(!G||G.lifeEnded)return;if(G.pendingEvent){notify('Selesaikan kejadian tahun ini terlebih dahulu.');return}if(G.crimeCase){notify('Selesaikan keputusan pengadilan di menu Dunia kriminal terlebih dahulu.');tab='crime';render();return}
  ensureWorldSystems();if(G.age>=100){G.lifeEnded=true;render();return}
  G.age++;G.actionUsed=false;G.actionLabel='Belum ada';G.lastAnnualSummary=[];
  G.locationId='home';G.energy=clamp(G.energy+18);G.stress=clamp(G.stress+rand(-2,4));
  simulateFamily();
  if(G.age<18){G.health=clamp(G.health+rand(-1,2));}
  else{
-  const student=!!G.college;const basicCost=student?rand(10000000,14000000):rand(17000000,24000000);
-  if(G.job){G.money+=G.job.salary;G.money-=basicCost;G.stress=clamp(G.stress+rand(1,4));}
+  const incarcerated=G.prisonYears>0;const student=!!G.college;const basicCost=incarcerated?rand(1200000,2600000):student?rand(10000000,14000000):rand(17000000,24000000);
+  if(incarcerated){G.money-=basicCost;G.stress=clamp(G.stress+rand(1,3));G.happiness=clamp(G.happiness-rand(1,3));}
+  else if(G.job){G.money+=G.job.salary;G.money-=basicCost;G.stress=clamp(G.stress+rand(1,4));}
   else{G.money-=basicCost;G.stress=clamp(G.stress+rand(3,7));}
   if(G.age>=60)G.health=clamp(G.health+rand(-5,0));else G.health=clamp(G.health+rand(-3,1));
   G.happiness=clamp(G.happiness+rand(-2,1));
  }
- annualEconomy();simulateWorld();promotionCheck();schoolProgress();
+ annualEconomy();simulateWorld();promotionCheck();schoolProgress();simulateCrimeAnnual();
  if(G.college){
   G.college.year++;
   if(G.college.year<=3){G.money-=6500000;G.lastAnnualSummary.push('Biaya kuliah '+fmt(6500000))}
@@ -634,8 +636,9 @@ function replyConversation(i){
  G.dialogue=null;saveGame(true);render();
 }
 function doActivity(kind,target){
- if(kind==='talk'||kind==='friend'){startConversation(target);return}
+ if(kind==='talk'||kind==='friend'){if(G.prisonYears>0){notify('Kamu belum dapat melakukan kegiatan sosial di luar selama masa hukuman.');return}startConversation(target);return}
  if(kind==='visit'){visitLocation(target);return}
+ if(G.prisonYears>0&&!['rest','read','study'].includes(kind)){notify('Aktivitas ini tersedia setelah masa hukuman selesai.');return}
  if(kind==='study'){
   if(G.age<6||G.age>18||[12,15,18].includes(G.age)){notify('Belajar mandiri tersedia saat masa sekolah aktif.');return}
   if(!useAction('Belajar'))return;G.intelligence=clamp(G.intelligence+rand(2,4));G.discipline=clamp(G.discipline+rand(2,3));G.schoolScore=clamp(G.schoolScore+rand(2,5));G.stress=clamp(G.stress+2);G.energy=clamp(G.energy-12);addLog('Kamu belajar dan meningkatkan kemampuan akademik.');
@@ -670,8 +673,10 @@ function applyJob(jobId){
  const job=JOBS.find(j=>j.id===jobId);
  if(!job||G.age<job.min||G.education<job.edu||G.intelligence<(job.int||0)){notify('Persyaratan pekerjaan belum terpenuhi.');return}
  if(!useAction('Wawancara kerja'))return;
- const score=G.confidence*.35+G.intelligence*.22+G.reputation*.2+G.discipline*.13+G.workPerformance*.1;
- const accepted=Math.random()<Math.max(.2,Math.min(.9,(38+(score-40)*1.6)/100));
+ if(G.prisonYears>0){notify('Lamaran kerja tersedia setelah masa hukuman selesai.');return}
+ const recordPenalty=Math.min(30,G.crimeRecord.length*5+G.crimeHeat*.12);
+ const score=G.confidence*.35+G.intelligence*.22+G.reputation*.2+G.discipline*.13+G.workPerformance*.1-recordPenalty;
+ const accepted=Math.random()<Math.max(.12,Math.min(.88,(38+(score-40)*1.6)/100));
  if(accepted){G.job={...job,rank:1,salary:job.salary,workplace:locationForJob(job.id)};G.careerYears=0;G.workPerformance=clamp(G.workPerformance+8);G.locationId=locationForJob(job.id);addLog('Kamu diterima sebagai '+job.name+' di '+(LIFE_LOCATIONS.find(l=>l.id===G.locationId)||{}).name+'.');notify('Lamaran diterima!')}
  else{G.confidence=clamp(G.confidence+1);G.stress=clamp(G.stress+3);addLog('Wawancara '+job.name+' belum berhasil. Kamu mendapat pengalaman untuk kesempatan berikutnya.');notify('Lamaran belum berhasil.')}
  render();
@@ -743,7 +748,7 @@ function render(){
  const data=[['Kesehatan',G.health,'💚'],['Kebahagiaan',G.happiness,'😊'],['Kecerdasan',G.intelligence,'🧠'],['Penampilan',G.appearance,'✨'],['Percaya diri',G.confidence,'💪'],['Energi',G.energy,'⚡'],['Ketenangan',100-G.stress,'🫧'],['Reputasi',G.reputation,'⭐']];
  document.getElementById('stats').innerHTML=data.map(x=>'<div class="stat"><div class="l">'+x[2]+' '+x[0]+'</div><div class="n">'+x[1]+'</div><div class="meter"><i style="width:'+x[1]+'%"></i></div></div>').join('');
  document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
- const views={home:homeHTML,activity:activityHTML,school:schoolHTML,career:careerHTML,people:peopleHTML,economy:economyHTML,world:worldHTML,city:cityHTML,history:historyHTML};
+ const views={home:homeHTML,activity:activityHTML,school:schoolHTML,career:careerHTML,crime:crimeHTML,people:peopleHTML,economy:economyHTML,world:worldHTML,city:cityHTML,history:historyHTML};
  document.getElementById('view').innerHTML=(views[tab]||homeHTML)();saveGame(true);
 }
 
@@ -894,10 +899,109 @@ function nextGeneration(npcId){
  tab='home';render();notify('Generasi berikutnya dimulai!');
 }
 
+
+/* JALUR KRIMINAL — seluruh aksi bersifat abstrak dan fiktif, tanpa instruksi dunia nyata. */
+const CRIME_ROUTES=[
+ {id:'petty',name:'Pencurian kecil (simulasi)',rank:0,risk:22,payout:[650000,1800000],fine:[700000,1600000],sentence:1,desc:'Aksi fiktif berskala kecil. Risiko tertangkap dan catatan hukum tetap ada.'},
+ {id:'fraud',name:'Penipuan fiktif',rank:1,risk:34,payout:[2200000,5200000],fine:[1600000,3800000],sentence:2,desc:'Kejahatan finansial abstrak dalam sistem permainan.'},
+ {id:'blackmarket',name:'Perdagangan ilegal simulasi',rank:2,risk:46,payout:[4500000,9500000],fine:[3500000,7500000],sentence:3,desc:'Aktivitas pasar gelap yang direpresentasikan secara abstrak.'},
+ {id:'network',name:'Operasi jaringan ilegal',rank:3,risk:58,payout:[8500000,16000000],fine:[6500000,12000000],sentence:5,desc:'Kegiatan tingkat tinggi dalam jaringan kriminal fiktif.'}
+];
+function crimeRank(){
+ if(G.crimeXP>=75)return 'Tokoh jaringan';
+ if(G.crimeXP>=45)return 'Pengelola jaringan';
+ if(G.crimeXP>=22)return 'Anggota berpengalaman';
+ if(G.crimeXP>=8)return 'Pelaku pemula';
+ return 'Pendatang baru';
+}
+function crimeStatus(){
+ if(G.prisonYears>0)return 'Menjalani hukuman';
+ if(G.crimeCase)return 'Menunggu keputusan pengadilan';
+ if(G.crimeHeat>=55)return 'Dalam pengawasan ketat';
+ if(G.crimeRecord.length)return 'Memiliki catatan hukum';
+ if(G.crimeXP>0)return 'Pernah terlibat aktivitas ilegal';
+ return 'Belum pernah terlibat';
+}
+function crimeRiskLabel(value){return value<30?'Risiko sedang':value<48?'Risiko tinggi':'Risiko sangat tinggi'}
+function crimeHTML(){
+ const imprisoned=G.prisonYears>0;
+ let html='<div class="card"><div class="flex"><h2 class="section-title">Jalur kriminal</h2><span class="pill '+(imprisoned?'':'purple')+'">'+esc(crimeStatus())+'</span></div><p class="muted tiny">Jalur alternatif fiktif untuk karakter dewasa. Semua aksi hanya menggunakan peluang, angka, dan konsekuensi permainan; tidak ada metode kejahatan nyata.</p><div class="grid"><div class="stat"><div class="l">Peringkat</div><div class="n" style="font-size:15px">'+esc(crimeRank())+'</div></div><div class="stat"><div class="l">Pengalaman</div><div class="n">'+G.crimeXP+'</div></div><div class="stat"><div class="l">Sorotan polisi</div><div class="n">'+G.crimeHeat+'/100</div></div><div class="stat"><div class="l">Penghasilan ilegal</div><div class="n">'+fmt(G.crimeEarnings)+'</div></div></div>';
+ html+='<div class="meter" style="height:9px"><i style="width:'+G.crimeHeat+'%;background:'+(G.crimeHeat>=55?'#ff7d88':G.crimeHeat>=30?'#ffd16f':'#5cd6a0')+'"></i></div>';
+ if(imprisoned)html+='<div class="event"><div class="eyebrow">MASA HUKUMAN</div><h3>Sisa hukuman: '+G.prisonYears+' tahun</h3><p>Karakter sedang menjalani konsekuensi hukum dalam simulasi. Aktivitas luar dan pekerjaan biasa dibatasi.</p><button class="btn secondary" data-action="rehab" '+(G.actionUsed?'disabled':'')+'>Ikuti program pembinaan</button></div>';
+ if(G.crimeCase){const c=G.crimeCase;html+='<div class="event"><div class="eyebrow">PROSES PENGADILAN</div><h3>'+esc(c.name)+'</h3><p>Kasus ini memiliki konsekuensi berupa denda dan kemungkinan masa hukuman. Pilih penyelesaian di dalam simulasi.</p><div class="notice">Potensi hukuman: '+c.sentence+' tahun • Denda: '+fmt(c.fine)+'</div><button class="choice" data-action="court" data-choice="0">Akui tanggung jawab dan jalani proses hukum<small>Terima konsekuensi dasar dari kasus ini.</small></button><button class="choice" data-action="court" data-choice="1" '+(G.money<2000000?'disabled':'')+'>Gunakan pendamping hukum simulasi<small>Biaya Rp2.000.000. Hasil peninjauan dapat mengurangi hukuman, tetapi tidak menjamin.</small></button></div>'}
+ else if(!imprisoned&&G.age>=18){
+  html+='<h3 class="section-title" style="margin-top:15px">Aktivitas kriminal fiktif</h3><p class="muted tiny">Setiap pilihan memakai satu aktivitas utama per tahun. Semakin besar hasil yang ditawarkan, semakin berat pula risiko hukum dan dampaknya pada masa depan.</p>';
+  html+=CRIME_ROUTES.map(r=>{const locked=G.age<18||G.crimeXP<r.rank*12||(r.id==='network'&&!G.crimeNetwork);const currentRisk=clamp(r.risk+G.crimeHeat*.28,5,85);return '<div class="item"><div class="flex"><div style="flex:1"><b>'+esc(r.name)+'</b><div class="muted tiny">'+esc(r.desc)+'</div><div class="tiny money">Potensi hasil: '+fmt(r.payout[0])+'–'+fmt(r.payout[1])+'</div><div class="tiny muted">'+crimeRiskLabel(currentRisk)+' • Syarat pengalaman '+(r.rank*12)+(r.id==='network'?' • Butuh jaringan':'')+'</div></div><button class="btn secondary" data-action="crime" data-route="'+r.id+'" '+(locked||G.actionUsed||G.pendingEvent||G.crimeCase?'disabled':'')+'>Coba</button></div></div>'}).join('');
+  html+='<div class="item"><div class="flex"><div><b>Bangun jaringan kriminal fiktif</b><div class="muted tiny">Membuka jalur tingkat tinggi, tetapi meningkatkan sorotan polisi.</div></div><button class="btn secondary" data-action="crimeNetwork" '+(G.crimeNetwork||G.crimeXP<12||G.actionUsed||G.pendingEvent?'disabled':'')+'>Bergabung</button></div></div>';
+  html+='<div class="item"><div class="flex"><div><b>Tinggalkan jaringan</b><div class="muted tiny">Mengakhiri akses jaringan dan memulai proses pemulihan reputasi.</div></div><button class="btn secondary" data-action="leaveCrime" '+(!G.crimeNetwork||G.actionUsed||G.pendingEvent?'disabled':'')+'>Keluar</button></div></div>';
+ }
+ if(G.crimeRecord.length)html+='<h3 class="section-title" style="margin-top:15px">Riwayat hukum</h3>'+G.crimeRecord.slice().reverse().map(r=>'<div class="item"><b>'+esc(r.name)+'</b><div class="muted tiny">Usia '+r.age+' • Hukuman '+r.sentence+' tahun • Denda '+fmt(r.fine)+' • '+esc(r.outcome||'Tercatat')+'</div></div>').join('');
+ if(G.rehabCount||G.crimeRecord.length)html+='<div class="notice" style="margin-top:12px">Pemulihan dapat menurunkan sorotan polisi dan meningkatkan reputasi, tetapi catatan masa lalu tetap menjadi bagian dari riwayat karakter.</div>';
+ html+='</div>';return html;
+}
+function commitCrime(routeId){
+ if(G.age<18){notify('Jalur ini hanya tersedia untuk karakter dewasa.');return}
+ if(G.prisonYears>0||G.crimeCase){notify('Selesaikan masa hukuman atau proses hukum terlebih dahulu.');return}
+ const route=CRIME_ROUTES.find(r=>r.id===routeId);if(!route)return;
+ if(G.crimeXP<route.rank*12||(route.id==='network'&&!G.crimeNetwork)){notify('Peringkat atau akses jaringan belum memenuhi syarat.');return}
+ if(!useAction('Aktivitas kriminal fiktif'))return;
+ const risk=clamp(route.risk+G.crimeHeat*.28,5,85);
+ const arrested=Math.random()*100<risk;
+ G.lastCrimeAge=G.age;
+ if(arrested){
+  G.crimeHeat=clamp(G.crimeHeat+rand(18,28));G.crimeCase={routeId:route.id,name:route.name,sentence:route.sentence+rand(0,2),fine:rand(route.fine[0],route.fine[1]),age:G.age};
+  G.reputation=clamp(G.reputation-5);G.stress=clamp(G.stress+12);
+  addLog('Kamu tertangkap dalam kasus '+route.name+'. Proses hukum menunggu keputusanmu.');
+  notify('Kamu tertangkap. Buka menu Dunia kriminal untuk menyelesaikan kasus.');
+ }else if(Math.random()<.72){
+  const reward=rand(route.payout[0],route.payout[1]);G.money+=reward;G.crimeEarnings+=reward;G.crimeXP+=rand(5,11);
+  G.crimeHeat=clamp(G.crimeHeat+rand(8,15));G.reputation=clamp(G.reputation-2);G.stress=clamp(G.stress+5);
+  addLog('Aktivitas kriminal fiktif berhasil. Kamu memperoleh '+fmt(reward)+', tetapi sorotan polisi meningkat.');
+  notify('Hasil didapat, tetapi risiko hukum ikut meningkat.');
+ }else{
+  G.crimeHeat=clamp(G.crimeHeat+rand(5,10));G.stress=clamp(G.stress+4);
+  addLog('Aktivitas kriminal fiktif gagal dan tidak menghasilkan uang.');notify('Usaha gagal. Tidak ada hasil yang didapat.');
+ }
+ render();
+}
+function resolveCrimeCourt(choice){
+ if(!G.crimeCase)return;const c=G.crimeCase;let sentence=c.sentence,fine=c.fine;
+ if(choice===1){
+  const fee=2000000;if(G.money<fee){notify('Dana untuk pendamping hukum simulasi belum cukup.');return}
+  G.money-=fee;
+  if(Math.random()<.62){sentence=Math.max(1,sentence-1);fine=Math.round(fine*.75);addLog('Peninjauan hukum simulasi mengurangi sebagian konsekuensi kasus.')}
+  else addLog('Peninjauan hukum simulasi tidak mengubah keputusan kasus.');
+ }else addLog('Kamu menerima tanggung jawab atas kasus hukum dan menjalani proses yang ditetapkan.');
+ G.money-=Math.min(Math.max(0,G.money),fine);G.crimeRecord.push({name:c.name,age:G.age,sentence,fine,outcome:'Diputus dalam simulasi'});
+ G.prisonYears+=sentence;G.crimeCase=null;G.job=null;G.retiredJob=G.retiredJob||null;G.reputation=clamp(G.reputation-10);G.crimeHeat=clamp(G.crimeHeat+12);
+ addLog('Pengadilan menetapkan denda '+fmt(fine)+' dan hukuman '+sentence+' tahun dalam simulasi.');
+ render();notify('Keputusan hukum dicatat.');
+}
+function simulateCrimeAnnual(){
+ if(G.prisonYears>0){
+  G.prisonYears=Math.max(0,G.prisonYears-1);
+  if(G.prisonYears===0){G.crimeHeat=clamp(G.crimeHeat-15);G.stress=clamp(G.stress-8);addLog('Masa hukuman selesai. Kamu kembali ke masyarakat dan bisa membangun hidup baru.')}
+ }else if(G.age-G.lastCrimeAge>0){G.crimeHeat=clamp(G.crimeHeat-(G.crimeNetwork?3:7));}
+}
+function joinCrimeNetwork(){
+ if(G.age<18||G.crimeXP<12||G.crimeNetwork||!useAction('Bergabung jaringan fiktif'))return;
+ G.crimeNetwork=true;G.crimeHeat=clamp(G.crimeHeat+8);G.reputation=clamp(G.reputation-2);addLog('Kamu bergabung dengan jaringan kriminal fiktif. Akses aktivitas tingkat tinggi terbuka, disertai risiko hukum lebih besar.');render();
+}
+function leaveCrimeNetwork(){
+ if(!G.crimeNetwork||!useAction('Keluar dari jaringan'))return;
+ G.crimeNetwork=false;G.crimeHeat=clamp(G.crimeHeat-8);G.rehabCount++;G.reputation=clamp(G.reputation+4);addLog('Kamu memutus hubungan dengan jaringan kriminal dan mulai membangun kembali reputasi.');render();
+}
+function crimeRehab(){
+ if(!useAction('Program pembinaan'))return;
+ G.rehabCount++;G.crimeHeat=clamp(G.crimeHeat-18);G.stress=clamp(G.stress-5);G.reputation=clamp(G.reputation+3);
+ if(G.prisonYears>0&&Math.random()<.35){G.prisonYears=Math.max(0,G.prisonYears-1);addLog('Program pembinaan mempercepat penyelesaian hukuman satu tahun dalam simulasi.')}
+ addLog('Kamu mengikuti program pembinaan dan pemulihan.');render();notify('Progres pemulihan dicatat.');
+}
+
 document.addEventListener('click',e=>{
  const tabBtn=e.target.closest('[data-tab]');if(tabBtn){tab=tabBtn.dataset.tab;render();return}
  const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action;
- if(a==='new')openSetup();else if(a==='closeSetup')closeSetup();else if(a==='create')createLife();else if(a==='save')saveGame(false);else if(a==='restart')restart();else if(a==='age')ageUp();else if(a==='event')chooseEvent(Number(b.dataset.choice));else if(a==='activity')doActivity(b.dataset.kind,b.dataset.target);else if(a==='job')applyJob(b.dataset.job);else if(a==='college')enrollCollege(b.dataset.course);else if(a==='resign'){if(G.job){G.job=null;G.careerYears=0;addLog('Kamu mengundurkan diri dari pekerjaan.');render()}}else if(a==='profile')openProfile(b.dataset.id);else if(a==='closeProfile')document.getElementById('profile').style.display='none';else if(a==='meet')meetNpc(b.dataset.id);else if(a==='marry')proposeMarriage();else if(a==='child')addChild();else if(a==='bank')bankAction(b.dataset.kind,Number(b.dataset.value));else if(a==='invest')investAction(b.dataset.kind,Number(b.dataset.value));else if(a==='property')buyProperty(b.dataset.kind);else if(a==='vehicle')buyVehicle(b.dataset.kind);else if(a==='loan')takeLoan();else if(a==='business')startBusiness();else if(a==='date')startDating(b.dataset.id);else if(a==='visit')visitLocation(b.dataset.id);else if(a==='reply')replyConversation(Number(b.dataset.choice));else if(a==='nextgen')nextGeneration(b.dataset.id);
+ if(a==='new')openSetup();else if(a==='closeSetup')closeSetup();else if(a==='create')createLife();else if(a==='save')saveGame(false);else if(a==='restart')restart();else if(a==='age')ageUp();else if(a==='event')chooseEvent(Number(b.dataset.choice));else if(a==='activity')doActivity(b.dataset.kind,b.dataset.target);else if(a==='job')applyJob(b.dataset.job);else if(a==='college')enrollCollege(b.dataset.course);else if(a==='resign'){if(G.job){G.job=null;G.careerYears=0;addLog('Kamu mengundurkan diri dari pekerjaan.');render()}}else if(a==='profile')openProfile(b.dataset.id);else if(a==='closeProfile')document.getElementById('profile').style.display='none';else if(a==='meet')meetNpc(b.dataset.id);else if(a==='marry')proposeMarriage();else if(a==='child')addChild();else if(a==='bank')bankAction(b.dataset.kind,Number(b.dataset.value));else if(a==='invest')investAction(b.dataset.kind,Number(b.dataset.value));else if(a==='property')buyProperty(b.dataset.kind);else if(a==='vehicle')buyVehicle(b.dataset.kind);else if(a==='loan')takeLoan();else if(a==='business')startBusiness();else if(a==='date')startDating(b.dataset.id);else if(a==='visit')visitLocation(b.dataset.id);else if(a==='reply')replyConversation(Number(b.dataset.choice));else if(a==='crime')commitCrime(b.dataset.route);else if(a==='court')resolveCrimeCourt(Number(b.dataset.choice));else if(a==='crimeNetwork')joinCrimeNetwork();else if(a==='leaveCrime')leaveCrimeNetwork();else if(a==='rehab')crimeRehab();else if(a==='nextgen')nextGeneration(b.dataset.id);
 });
 window.addEventListener('beforeunload',()=>saveGame(true));
 startScreen();
