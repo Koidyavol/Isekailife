@@ -872,7 +872,7 @@ function youthRound(){
  ensureYouth();var y=S.youthLeague,fx=y.fixtures.filter(function(f){return !f.done&&f.round===y.week});
  fx.forEach(function(f){var h=y.teams[f.a],a=y.teams[f.b],x=simulatedGoals(h.strength,a.strength,1),z=simulatedGoals(a.strength,h.strength);f.done=true;f.homeGoals=x;f.awayGoals=z;h.p++;a.p++;h.gf+=x;h.ga+=z;a.gf+=z;a.ga+=x;if(x>z){h.w++;h.pts+=3;a.l++}else if(x===z){h.d++;h.pts++;a.d++;a.pts++}else{a.w++;a.pts+=3;h.l++}});
  if(fx.length){y.history.unshift('Pekan '+y.week+': '+fx.map(function(f){return y.teams[f.a].name+' '+f.homeGoals+'-'+f.awayGoals+' '+y.teams[f.b].name}).join(' • '));y.week=y.week>=Math.max.apply(null,y.fixtures.map(function(f){return f.round}))?1:y.week+1}
- y.players.forEach(function(p){if(p.ovr<(p.potential||p.ovr)&&Math.random()<.06){p.developmentXP=(p.developmentXP||0)+1;if(p.developmentXP>=3){p.developmentXP=0;p.ovr=Math.min(p.potential,p.ovr+1)}}});
+ var growthChance=Math.min(.3,.06+Math.max(0,(S.facilities&&S.facilities.academy||1)-1)*.02);y.players.forEach(function(p){if(p.ovr<(p.potential||p.ovr)&&Math.random()<growthChance){p.developmentXP=(p.developmentXP||0)+1;if(p.developmentXP>=3){p.developmentXP=0;p.ovr=Math.min(p.potential,p.ovr+1)}}});
 }
 function juniorRound(){youthRound()}
 function promoteJunior(i){var p=S.youthLeague.players[i];if(!p||p.age>21||S.players.length>=25||S.money<80000){msg('Pemain belum memenuhi syarat atau dana tidak cukup.');return}S.money-=80000;p.id='junior_'+Date.now();p.starter=false;p.contractWeeks=156;S.players.push(p);S.youthLeague.players.splice(i,1);addNews(p.name+' dipromosikan ke tim senior.','success');save(true);update();render('youth')}
@@ -1020,7 +1020,7 @@ function render(tab){
  if(tab==='youth'){renderYouth();return}
  if(tab==='archives'){renderArchives();return}
  if(tab==='saves'){renderSaves();return}
- var result=R(tab),screen=document.getElementById('screen');if(screen&&tab==='squad'){screen.querySelectorAll('.badge').forEach(function(el){var code=el.textContent.trim();if(PI[code]){el.textContent=code+' · '+PI[code][0];el.classList.add('fmPosBadge')}})}if(screen&&(tab==='squad'||tab==='tactics'))screen.insertAdjacentHTML('beforeend',positionGuide());return result;
+ var result=R(tab),screen=document.getElementById('screen');if(screen&&tab==='squad'){screen.querySelectorAll('.badge').forEach(function(el){var code=el.textContent.trim();if(PI[code]){el.textContent=code+' · '+PI[code][0];el.classList.add('fmPosBadge')}})}if(screen&&(tab==='squad'||tab==='tactics'))screen.insertAdjacentHTML('afterbegin',positionGuide());return result;
 }
 function show(tab,button){
  document.querySelectorAll('.nav button').forEach(function(b){b.classList.remove('on')});if(button)button.classList.add('on');
