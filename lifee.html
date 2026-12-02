@@ -664,7 +664,7 @@ function doActivity(kind,target){
 }
 function visitLocation(locationId){
  const location=LIFE_LOCATIONS.find(x=>x.id===locationId);if(!location)return;
- if(G.age<6){notify('Kamu masih terlalu kecil untuk bepergian sendiri.');return}
+ if(G.age<6){notify('Kamu masih terlalu kecil untuk bepergian sendiri.');return}if(G.prisonYears>0){notify('Kunjungan kota belum tersedia selama masa hukuman.');return}
  if(!useAction('Mengunjungi '+location.name))return;
  G.locationId=locationId;G.visitCount=(G.visitCount||0)+1;const visitors=G.world.filter(n=>n.alive&&n.locationId===locationId&&n.age>=6);
  const n=visitors.length?pick(visitors):null;
@@ -935,8 +935,8 @@ function crimeHTML(){
  else if(!imprisoned&&G.age>=18){
   html+='<h3 class="section-title" style="margin-top:15px">Aktivitas kriminal fiktif</h3><p class="muted tiny">Setiap pilihan memakai satu aktivitas utama per tahun. Semakin besar hasil yang ditawarkan, semakin berat pula risiko hukum dan dampaknya pada masa depan.</p>';
   html+=CRIME_ROUTES.map(r=>{const locked=G.age<18||G.crimeXP<r.rank*12||(r.id==='network'&&!G.crimeNetwork);const currentRisk=clamp(r.risk+G.crimeHeat*.28,5,85);return '<div class="item"><div class="flex"><div style="flex:1"><b>'+esc(r.name)+'</b><div class="muted tiny">'+esc(r.desc)+'</div><div class="tiny money">Potensi hasil: '+fmt(r.payout[0])+'–'+fmt(r.payout[1])+'</div><div class="tiny muted">'+crimeRiskLabel(currentRisk)+' • Syarat pengalaman '+(r.rank*12)+(r.id==='network'?' • Butuh jaringan':'')+'</div></div><button class="btn secondary" data-action="crime" data-route="'+r.id+'" '+(locked||G.actionUsed||G.pendingEvent||G.crimeCase?'disabled':'')+'>Coba</button></div></div>'}).join('');
-  html+='<div class="item"><div class="flex"><div><b>Bangun jaringan kriminal fiktif</b><div class="muted tiny">Membuka jalur tingkat tinggi, tetapi meningkatkan sorotan polisi.</div></div><button class="btn secondary" data-action="crimeNetwork" '+(G.crimeNetwork||G.crimeXP<12||G.actionUsed||G.pendingEvent?'disabled':'')+'>Bergabung</button></div></div>';
-  html+='<div class="item"><div class="flex"><div><b>Tinggalkan jaringan</b><div class="muted tiny">Mengakhiri akses jaringan dan memulai proses pemulihan reputasi.</div></div><button class="btn secondary" data-action="leaveCrime" '+(!G.crimeNetwork||G.actionUsed||G.pendingEvent?'disabled':'')+'>Keluar</button></div></div>';
+  html+='<div class="item"><div class="flex"><div><b>Bangun jaringan kriminal fiktif</b><div class="muted tiny">Membuka jalur tingkat tinggi, tetapi meningkatkan sorotan polisi.</div></div><button class="btn secondary" data-action="crimeNetwork" '+(G.crimeNetwork||G.crimeXP<12||G.actionUsed||G.pendingEvent||G.crimeCase||G.prisonYears>0?'disabled':'')+'>Bergabung</button></div></div>';
+  html+='<div class="item"><div class="flex"><div><b>Tinggalkan jaringan</b><div class="muted tiny">Mengakhiri akses jaringan dan memulai proses pemulihan reputasi.</div></div><button class="btn secondary" data-action="leaveCrime" '+(!G.crimeNetwork||G.actionUsed||G.pendingEvent||G.crimeCase||G.prisonYears>0?'disabled':'')+'>Keluar</button></div></div>';
  }
  if(G.crimeRecord.length)html+='<h3 class="section-title" style="margin-top:15px">Riwayat hukum</h3>'+G.crimeRecord.slice().reverse().map(r=>'<div class="item"><b>'+esc(r.name)+'</b><div class="muted tiny">Usia '+r.age+' • Hukuman '+r.sentence+' tahun • Denda '+fmt(r.fine)+' • '+esc(r.outcome||'Tercatat')+'</div></div>').join('');
  if(G.rehabCount||G.crimeRecord.length)html+='<div class="notice" style="margin-top:12px">Pemulihan dapat menurunkan sorotan polisi dan meningkatkan reputasi, tetapi catatan masa lalu tetap menjadi bagian dari riwayat karakter.</div>';
@@ -987,11 +987,11 @@ function simulateCrimeAnnual(){
  }else if(G.age-G.lastCrimeAge>0){G.crimeHeat=clamp(G.crimeHeat-(G.crimeNetwork?3:7));}
 }
 function joinCrimeNetwork(){
- if(G.age<18||G.crimeXP<12||G.crimeNetwork||!useAction('Bergabung jaringan fiktif'))return;
+ if(G.age<18||G.prisonYears>0||G.crimeCase||G.crimeXP<12||G.crimeNetwork||!useAction('Bergabung jaringan fiktif'))return;
  G.crimeNetwork=true;G.crimeHeat=clamp(G.crimeHeat+8);G.reputation=clamp(G.reputation-2);addLog('Kamu bergabung dengan jaringan kriminal fiktif. Akses aktivitas tingkat tinggi terbuka, disertai risiko hukum lebih besar.');render();
 }
 function leaveCrimeNetwork(){
- if(!G.crimeNetwork||!useAction('Keluar dari jaringan'))return;
+ if(!G.crimeNetwork||G.prisonYears>0||G.crimeCase||!useAction('Keluar dari jaringan'))return;
  G.crimeNetwork=false;G.crimeHeat=clamp(G.crimeHeat-8);G.rehabCount++;G.reputation=clamp(G.reputation+4);addLog('Kamu memutus hubungan dengan jaringan kriminal dan mulai membangun kembali reputasi.');render();
 }
 function crimeRehab(){
