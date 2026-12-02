@@ -623,7 +623,7 @@ function searchMarket(){
  pool=shuffle(pool);
  var scoutLevel=(S.staff&&S.staff.scout&&S.staff.scout.level)||0;
  var limit=5+scoutLevel*2;
- var free=shuffle((S.freeAgents||[]).filter(function(p){return p&&!p.freeAgent})).slice(0,Math.min(3,1+scoutLevel)).map(function(p){
+ var free=shuffle((S.freeAgents||[]).filter(function(p){return !!p})).slice(0,Math.min(3,1+scoutLevel)).map(function(p){
   return Object.assign({},p,{freeAgent:true,fromClub:undefined,sourcePlayerId:p.id,price:0,wage:p.contractDemand||p.wage||5000});
  });
  S.market=pool.slice(0,limit).concat(free);
