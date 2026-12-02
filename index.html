@@ -100,7 +100,28 @@ function rest(){if(S.weekAction){msg('Aktivitas pekan ini sudah digunakan: '+S.w
 let matchTimer=null;const MATCH_TICK_MS=650;function stopMatchClock(){if(matchTimer){clearInterval(matchTimer);matchTimer=null}}function startMatchClock(){stopMatchClock();matchTimer=setInterval(()=>{if(!S||!S.liveMatch||S.liveMatch.done){stopMatchClock();return}let m=S.liveMatch;if(m.halfTimePauseTicks>0){m.halfTimePauseTicks--;if(m.halfTimePauseTicks===0){m.events.push("46' Babak kedua dimulai!");renderMatch()}return}advanceMatch()},MATCH_TICK_MS)}function makePlayerStatRows(players){return players.map(p=>({id:p.id,name:p.name,goals:0,assists:0,shots:0,passes:0,tackles:0,yellowCards:0,redCards:0,rating:6,minutes:0}))}function matchStat(side,player){let rows=S.liveMatch?.playerStats?.[side];return rows&&player?rows.find(p=>p.id===player.id)||null:null}function playMatch(){let f=myfixture();if(!f){finishSeason();return}if(S.players.filter(p=>p.starter).length<11){msg('Tentukan 11 starter terlebih dahulu!');return}stopMatchClock();let our=teamStrength(0),opp=S.league[f.b===0?f.a:f.b].strength;let enemyPlayers=makePlayers(opp);let m={f,minute:0,score:[0,0],events:['Kick-off! Pertandingan dimulai.'],our,opp,enemyPlayers,playerStats:[makePlayerStatRows(S.players.filter(p=>p.starter&&!p.injuryWeeks).slice(0,11)),makePlayerStatRows(enemyPlayers.filter(p=>p.starter&&!p.injuryWeeks).slice(0,11))],energy:[{},{}],substitutionCount:[0,0],ballSide:Math.random()<.55?0:1,ball:{x:50,y:50},possession:[0,0],stats:[{shots:0,onTarget:0,passes:0,tackles:0},{shots:0,onTarget:0,passes:0,tackles:0}],transitionSide:null,halfTimePauseTicks:0,halfTimeShown:false,done:false};S.liveMatch=m;renderMatch();startMatchClock();}
 function recordFoulCard(m,teamSide,player,stat,roll){if(!stat||roll>=.14)return false;let team=S.league[teamSide===0?m.f.a:m.f.b].name;let alreadyBooked=(stat.yellowCards||0)>0||(player.yellowCards||0)>0;if(alreadyBooked){stat.redCards=(stat.redCards||0)+1;stat.yellowCards=2;player.yellowCards=0;stat.rating=Math.max(1,stat.rating-1.4);player.banWeeks=2;m.events.push(m.minute+"' 🟥 KARTU MERAH! "+player.name+" menerima kartu kuning kedua. "+team+" bermain dengan 10 pemain.")}else{stat.yellowCards=1;player.yellowCards=1;stat.rating=Math.max(1,stat.rating-.3);m.events.push(m.minute+"' 🟨 Kartu kuning untuk "+player.name+" dari "+team+".")}return true}
 function playerGroup(pos){return ['DL','DC','DR'].includes(pos)?'DEF':['DM','MC','ML','MR'].includes(pos)?'MID':['AML','AMC','AMR','ST'].includes(pos)?'ATT':pos}
-function automaticSubstitutions(m){if(![60,70,80].includes(m.minute))return;m.energy=m.energy||[{},{}];m.substitutionCount=m.substitutionCount||[0,0];[0,1].forEach(side=>{m.energy[side]=m.energy[side]||{};if(m.substitutionCount[side]>=3)return;let teamIndex=side===0?m.f.a:m.f.b,squad=teamIndex===0?S.players:m.enemyPlayers,active=squad.filter(p=>p.starter&&!p.injuryWeeks&&!p.banWeeks),bench=squad.filter(p=>!p.starter&&!p.injuryWeeks&&!p.banWeeks);if(active.length<11)return;let outgoing=active.filter(p=>p.pos!=='GK').sort((a,b)=>(m.energy[side][a.id]??100)-(m.energy[side][b.id]??100))[0];if(!outgoing)return;let incoming=bench.filter(p=>playerGroup(p.pos)===playerGroup(outgoing.pos)).sort((a,b)=>playerMatchRating(b)-playerMatchRating(a))[0];if(!incoming||incoming.ovr<(outgoing.ovr||0)-9)return;outgoing.starter=false;incoming.starter=true;m.energy[side][incoming.id]=100;m.playerStats[side].push({id:incoming.id,name:incoming.name,goals:0,assists:0,shots:0,passes:0,tackles:0,rating:6,minutes:0});m.substitutionCount[side]++;m.events.push(m.minute+"' 🔄 Pergantian "+(side===0?S.league[m.f.a].name:S.league[m.f.b].name)+": "+incoming.name+" masuk menggantikan "+outgoing.name+".")})}
+function automaticSubstitutions(m){
+ if(![60,70,80].includes(m.minute))return;
+ m.energy=m.energy||[{},{}];m.substitutionCount=m.substitutionCount||[0,0];
+ var quota=m.minute===60?2:(m.minute===70?2:1);
+ [0,1].forEach(function(side){
+  m.energy[side]=m.energy[side]||{};
+  for(var n=0;n<quota&&m.substitutionCount[side]<5;n++){
+   var teamIndex=side===0?m.f.a:m.f.b,squad=teamIndex===0?S.players:m.enemyPlayers;
+   var active=squad.filter(function(p){return p.starter&&!p.injuryWeeks&&!p.banWeeks});
+   var bench=squad.filter(function(p){return !p.starter&&!p.injuryWeeks&&!p.banWeeks});
+   if(active.length<11)break;
+   var outgoing=active.filter(function(p){return p.pos!=='GK'}).sort(function(a,b){return (m.energy[side][a.id]??100)-(m.energy[side][b.id]??100)})[0];
+   if(!outgoing)break;
+   var incoming=bench.filter(function(p){return playerGroup(p.pos)===playerGroup(outgoing.pos)}).sort(function(a,b){return playerMatchRating(b)-playerMatchRating(a)})[0];
+   if(!incoming||incoming.ovr<(outgoing.ovr||0)-9)break;
+   outgoing.starter=false;incoming.starter=true;m.energy[side][incoming.id]=100;
+   m.playerStats[side].push({id:incoming.id,name:incoming.name,goals:0,assists:0,shots:0,passes:0,tackles:0,rating:6,minutes:0});
+   m.substitutionCount[side]++;
+   m.events.push(m.minute+"' 🔄 Pergantian "+(side===0?S.league[m.f.a].name:S.league[m.f.b].name)+": "+incoming.name+" masuk menggantikan "+outgoing.name+".");
+  }
+ });
+}
 function repairStartingLineup(){let wanted=['GK','DL','DC','DC','DR','MC','MC','MC','AML','ST','AMR'],used=new Set(),chosen=[],group=playerGroup;wanted.forEach(pos=>{let pool=S.players.filter(p=>!p.injuryWeeks&&!p.banWeeks&&!used.has(p)).sort((a,b)=>(Number(b.starter)-Number(a.starter))+(b.ovr-a.ovr)*.001),pick=pool.find(p=>p.pos===pos)||pool.find(p=>group(p.pos)===group(pos));if(pick){chosen.push(pick);used.add(pick)}});S.players.forEach(p=>p.starter=chosen.includes(p))}
 function processClubWeek(){let wages=S.players.reduce((a,p)=>a+(p.wage||0),0),income=200000+(S.rep||1)*14000;S.money+=income-wages;S.financeHistory=S.financeHistory||[];S.financeHistory.push({week:S.week,income,wages,net:income-wages});if(S.financeHistory.length>30)S.financeHistory.shift();S.players.forEach(p=>{if((p.contractWeeks||0)>0)p.contractWeeks--;if(p.contractWeeks===0)p.morale=Math.max(35,(p.morale||70)-2);if((p.banWeeks||0)>0)p.banWeeks--;});S.weekAction=null;}
 function renewContract(id){let p=S.players.find(x=>x.id===id);if(!p)return;if(p.contractWeeks>52){msg('Kontrak '+p.name+' masih aman. Perpanjangan tersedia saat sisa kontrak 1 tahun atau kurang.');return}let cost=(p.wage||10000)*3;if(S.money<cost){msg('Dana tidak cukup untuk biaya tanda tangan '+money(cost)+'.');return}S.money-=cost;p.wage=Math.round((p.wage||10000)*1.12);p.contractWeeks=104;p.morale=Math.min(100,(p.morale||70)+8);msg('Kontrak '+p.name+' diperpanjang 2 tahun. Gaji baru '+money(p.wage)+'/pekan.');save(true);update();render('squad')}
@@ -125,7 +146,7 @@ function advanceMatch(){
  let m=S.liveMatch;if(!m||m.done)return;
  let target=Math.min(90,m.minute+1);
  while(m.minute<target){
-  m.minute++;[0,1].forEach(team=>matchPlayers(team).forEach(p=>{m.energy[team][p.id]=Math.max(50,(m.energy[team][p.id]??100)-(.16+Math.max(0,70-(p.stamina||p.ovr))*0.002));let row=matchStat(team,p);if(row)row.minutes=(row.minutes||0)+1}));if(m.minute===70)automaticSubstitutions(m);let side=m.ballSide,op=1-side,tactics=matchTactics(side),defTactics=matchTactics(op),roll=Math.random();
+  m.minute++;[0,1].forEach(team=>matchPlayers(team).forEach(p=>{m.energy[team][p.id]=Math.max(50,(m.energy[team][p.id]??100)-(.16+Math.max(0,70-(p.stamina||p.ovr))*0.002));let row=matchStat(team,p);if(row)row.minutes=(row.minutes||0)+1}));automaticSubstitutions(m);let side=m.ballSide,op=1-side,tactics=matchTactics(side),defTactics=matchTactics(op),roll=Math.random();
   if(tactics.tempo==='Cepat')roll=Math.max(0,roll-.025);else if(tactics.tempo==='Lambat')roll=Math.min(.999,roll+.025);
   let sideName=S.league[side===0?m.f.a:m.f.b].name,opName=S.league[op===0?m.f.a:m.f.b].name;
   m.possession[side]++;
@@ -145,7 +166,7 @@ function advanceMatch(){
    m.stats[op].tackles++;if(defStat){defStat.tackles++;defStat.rating+=.18}m.events.push(m.minute+"' "+def.name+" membaca umpan "+mid.name+" dan memotongnya. "+opName+" merebut bola.");
    m.ballSide=op;m.transitionSide=op;ballTo(def,opp,op);
   }else if(roll<.19){
-   let fatigue=own.reduce((sum,p)=>sum+(p.fitness||100),0)/(Math.max(1,own.length)*100),diff=matchSideStrength(side)-matchSideStrength(op);
+   let fitnessRatio=own.reduce((sum,p)=>sum+(p.fitness||100),0)/(Math.max(1,own.length)*100),energyRatio=own.reduce((sum,p)=>sum+(m.energy[side][p.id]??100),0)/(Math.max(1,own.length)*100),fatigue=fitnessRatio*energyRatio,diff=matchSideStrength(side)-matchSideStrength(op);
    let styleBonus=tactics.style==='Penguasaan bola'?.025:tactics.style==='Pressing'?.012:0;
    let tempoBonus=tactics.tempo==='Cepat'?.025:tactics.tempo==='Lambat'?-.025:0;
    let counterBonus=tactics.style==='Serangan balik'&&m.transitionSide===side?.11:0;
@@ -256,7 +277,7 @@ function offerTransfer(i){let p=S.market[i];if(!p)return;if(S.players.length>=25
 function buyPlayer(i){let p=S.market[i];if(!p)return;let bid=document.getElementById('bid_'+i),wage=document.getElementById('wage_'+i);if(bid)bid.value=p.price;if(wage)wage.value=p.wage;offerTransfer(i)}
 function sellPlayer(id){let p=S.players.find(x=>x.id===id);if(!p||p.starter||S.players.length<=11){msg('Pemain inti tidak bisa dijual. Skuad minimal 11 pemain.');return}let buyers=S.league.map((t,i)=>i).filter(i=>i!==0),buyer=buyers[Math.floor(Math.random()*buyers.length)],fee=Math.max(80000,Math.round((p.ovr||50)*(p.ovr||50)*145));S.clubRosters[buyer]=S.clubRosters[buyer]||[];S.clubRosters[buyer].push({...p,id:'club'+buyer+'_sold_'+Date.now(),starter:false,fromClub:buyer});S.players=S.players.filter(x=>x.id!==id);S.money+=fee;refreshClubRosterStrength(buyer);msg(p.name+' dijual ke '+S.league[buyer].name+' dengan biaya transfer '+money(fee)+'.');save(true);update();render('squad')}
 var previousRenderFinance=render;
-render=function(tab){if(tab!=='finance'){previousRenderFinance(tab);return}let playerWages=S.players.reduce((a,p)=>a+(p.wage||0),0),teamStaffWages=staffWages(),wages=playerWages+teamStaffWages,income=380000+(S.rep||1)*24000;document.getElementById('screen').innerHTML='<div class="panel"><h3>💰 Keuangan klub</h3><div class="stat"><span>Saldo saat ini</span><b>'+money(S.money)+'</b></div><div class="stat"><span>Gaji pemain / pekan</span><b>'+money(playerWages)+'</b></div><div class="stat"><span>Gaji staf / pekan</span><b>'+money(teamStaffWages)+'</b></div><div class="stat"><span>Sponsor dan tiket / pekan</span><b>'+money(income)+'</b></div><div class="stat"><span>Arus kas pekan normal</span><b style="color:'+(income-wages>=0?'#80dda8':'#ff9a84')+'">'+money(income-wages)+'</b></div></div><div class="panel"><h3>🧾 Riwayat keuangan</h3>'+(S.financeHistory||[]).slice().reverse().map(v=>'<div class="stat"><span>Pekan '+v.week+' • Pemasukan '+money(v.income)+' • Gaji '+money(v.wages)+'</span><b>'+money(v.net)+'</b></div>').join('')+'</div><div class="panel"><h3>📑 Kontrak pemain</h3>'+S.players.slice().sort((a,b)=>(a.contractWeeks||0)-(b.contractWeeks||0)).map(p=>'<div class="stat"><span>'+p.name+' • '+(p.contractWeeks>0?Math.ceil(p.contractWeeks/4)+' bulan':'Kontrak habis')+'</span><b>'+money(p.wage||0)+'/pekan</b></div>').join('')+'</div>'}
+render=function(tab){if(tab!=='finance'){previousRenderFinance(tab);return}let playerWages=S.players.reduce((a,p)=>a+(p.wage||0),0),teamStaffWages=staffWages(),wages=playerWages+teamStaffWages,fac=S.facilities||{},ticket=fac.ticketPrice||35,gate=Math.round((typeof attendance==='function'?attendance():0)*ticket*Math.max(.45,1.15-(ticket-35)/250)),sponsor=fac.sponsor?fac.sponsor.weekly:0,income=225000+(S.rep||1)*19000+Math.round(gate/2)+sponsor;document.getElementById('screen').innerHTML='<div class="panel"><h3>💰 Keuangan klub</h3><div class="stat"><span>Saldo saat ini</span><b>'+money(S.money)+'</b></div><div class="stat"><span>Gaji pemain / pekan</span><b>'+money(playerWages)+'</b></div><div class="stat"><span>Gaji staf / pekan</span><b>'+money(teamStaffWages)+'</b></div><div class="stat"><span>Sponsor dan tiket / pekan</span><b>'+money(income)+'</b></div><div class="stat"><span>Arus kas pekan normal</span><b style="color:'+(income-wages>=0?'#80dda8':'#ff9a84')+'">'+money(income-wages)+'</b></div></div><div class="panel"><h3>🧾 Riwayat keuangan</h3>'+(S.financeHistory||[]).slice().reverse().map(v=>'<div class="stat"><span>Pekan '+v.week+' • Pemasukan '+money(v.income)+' • Gaji '+money(v.wages)+'</span><b>'+money(v.net)+'</b></div>').join('')+'</div><div class="panel"><h3>📑 Kontrak pemain</h3>'+S.players.slice().sort((a,b)=>(a.contractWeeks||0)-(b.contractWeeks||0)).map(p=>'<div class="stat"><span>'+p.name+' • '+(p.contractWeeks>0?Math.ceil(p.contractWeeks/4)+' bulan':'Kontrak habis')+'</span><b>'+money(p.wage||0)+'/pekan</b></div>').join('')+'</div>'}
 window.renderMatch=renderMatch;window.advanceMatch=advanceMatch;window.update=update;window.render=render;window.save=save;window.show=show;window.playMatch=playMatch;window.train=train;window.rest=rest;window.toggle=toggle;window.drawPitch=drawPitch;window.searchMarket=searchMarket;window.buyPlayer=buyPlayer;window.promoteYouth=promoteYouth;window.renewContract=renewContract;window.sellPlayer=sellPlayer;window.finishSeason=finishSeason;window.msg=msg;update();if(S.liveMatch&&!S.liveMatch.done){renderMatch();startMatchClock()}else render('dashboard');setInterval(()=>save(true),20000);window.addEventListener('pagehide',()=>save(true));document.addEventListener('visibilitychange',()=>{if(document.hidden)save(true)});
 </script>
 <style>
@@ -371,7 +392,7 @@ function runTraining(){
   if(p.injuryWeeks>0||p.banWeeks>0){p.fitness=clamp((p.fitness||70)+3,35,100);return}
   var part=p.starter?1:(p.age<=21?.45:0);if(!part){p.fitness=clamp((p.fitness||70)+2,35,100);return}
   var list=focus==='Kiper'&&p.pos!=='GK'?groups.Seimbang:(groups[focus]||groups.Seimbang),age=p.age<=21?.09:p.age<=25?.045:p.age>=31?-.055:0,coach=((S.staff&&S.staff.coach&&S.staff.coach.level)||0)*.035;
-  var chance=clamp(.12+age+coach+(intensity==='Tinggi'?.12:intensity==='Ringan'?-.045:0),.025,.48);
+  var chance=clamp((.12+age+coach+(intensity==='Tinggi'?.12:intensity==='Ringan'?-.045:0))*part,.015,.48);
   p.attrs=p.attrs||makeAttr(p.ovr);
   if(Math.random()<chance&&p.ovr<(p.potential||p.ovr+5)){
    var key=list[Math.floor(Math.random()*list.length)];p.attrs[key]=clamp((p.attrs[key]||p.ovr)+1,1,99);p.developmentXP=(p.developmentXP||0)+1;
@@ -416,7 +437,7 @@ function aiContracts(){
  if(!S.clubRosters)return;S.freeAgents=S.freeAgents||[];
  S.clubRosters.forEach(function(roster,index){
   if(index===0||!Array.isArray(roster))return;
-  for(var i=roster.length-1;i>=0;i--){var p=roster[i];if((p.contractWeeks||0)<=0&&roster.length>15&&Math.random()<.24){roster.splice(i,1);p.starter=false;p.fromClub=null;p.freeAgent=true;p.id='fa_'+Date.now()+'_'+Math.floor(Math.random()*99999);p.wage=Math.round((p.wage||5000)*.9);S.freeAgents.push(p);news(S.league[index].name+' melepas '+p.name+' setelah kontrak berakhir.','transfer')}}
+  for(var i=roster.length-1;i>=0;i--){var p=roster[i];if((p.contractWeeks||0)>0)p.contractWeeks--;if((p.contractWeeks||0)<=0&&roster.length>15&&Math.random()<.24){roster.splice(i,1);p.starter=false;p.fromClub=null;p.freeAgent=true;p.id='fa_'+Date.now()+'_'+Math.floor(Math.random()*99999);p.wage=Math.round((p.wage||5000)*.9);S.freeAgents.push(p);news(S.league[index].name+' melepas '+p.name+' setelah kontrak berakhir.','transfer')}}
   while(roster.length<16){var fresh=makePlayers(S.league[index].strength,S.league[index].name)[0];fresh.id='regen_'+index+'_'+S.season+'_'+S.week+'_'+Math.floor(Math.random()*99999);fresh.starter=false;fresh.fromClub=index;fresh.age=17+Math.floor(Math.random()*5);fresh.potential=Math.min(99,fresh.ovr+14+Math.floor(Math.random()*12));initPlayer(fresh);roster.push(fresh)}
   refreshClubRosterStrength(index);
  });
@@ -1035,7 +1056,7 @@ function finish(reset){
   save(true);update();render('dashboard');
  }
 }
-function process(){P();economy();juniorRound();save(true)}
+function process(){P();var staffCost=typeof staffWages==='function'?staffWages():0;if(staffCost>0){S.money-=staffCost;var row=S.financeHistory&&S.financeHistory[S.financeHistory.length-1];if(row){row.wages=(row.wages||0)+staffCost;row.net=(row.net||0)-staffCost}}economy();juniorRound();save(true)}
 function apply(m){track(m);return A(m)}
 function choose(){var r=C.apply(this,arguments);init();S.managerUnemployed=false;save(true);return r}
 function addTrainingFacilityBonus(){
