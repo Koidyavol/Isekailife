@@ -275,7 +275,7 @@ function careerHTML(){
 }
 function peopleHTML(){
  let html='<div class="card"><h2 class="section-title">Keluarga inti</h2>';
- html+=G.parents.map((p,i)=>'<div class="person"><div class="avatar">'+(i?'👩':'👨')+'</div><div class="info"><b>'+esc(p.name)+' '+(p.alive===false?'(telah tiada)':'')+'</b><small>'+p.role+' • Usia '+p.age+' • '+(p.alive===false?'—':p.job+' • Kedekatan '+p.relation+'/100')+'</small><div class="meter"><i style="width:'+p.relation+'%"></i></div></div></div>').join('');
+ html+=G.parents.map((p,i)=>'<div class="person"><div class="avatar">'+(i?'👩':'👨')+'</div><div class="info"><b>'+esc(p.name)+' '+(p.alive===false?'(telah tiada)':'')+'</b><small>'+p.role+' • Usia '+p.age+' • '+(p.alive===false?'—':p.job+' • '+fmt(p.income||0)+'/tahun • Kedekatan '+p.relation+'/100')+'</small><div class="meter"><i style="width:'+p.relation+'%"></i></div></div></div>').join('');
  html+='<div class="barline"></div><h2 class="section-title">Saudara kandung</h2>';
  html+=G.siblings.length?G.siblings.map(s=>'<div class="person"><div class="avatar">🧑</div><div class="info"><b>'+esc(s.name)+'</b><small>Usia '+s.age+' • Kedekatan '+s.relation+'/100 • '+s.school+'</small></div></div>').join(''):'<div class="empty">Kamu belum memiliki saudara kandung.</div>';
  html+='<div class="barline"></div><h2 class="section-title">Teman dan kenalan</h2>';
@@ -311,6 +311,7 @@ function homeHTML(){
  else if(G.lifeEnded)html+='<div class="event"><div class="eyebrow">AKHIR PERJALANAN</div><h3>Kisah hidupmu</h3><p>Kamu telah menjalani perjalanan hingga usia '+G.age+' tahun. Pilihanmu membentuk cerita dan generasi berikutnya.</p>'+(G.children.length?G.children.map((childId)=>{const c=findNpc(childId);return c?'<button class="choice" data-action="nextgen" data-id="'+c.id+'">Lanjutkan sebagai '+esc(c.name)+'</button>':''}).join(''):'')+'<button class="btn" data-action="restart">Mulai kehidupan baru</button></div>';
  else html+='<div class="card"><div class="eyebrow">GILIRAN BERIKUTNYA • '+G.year+'</div><h3 style="margin:5px 0">Lanjutkan perjalanan hidup</h3><p class="muted tiny">Usia bertambah satu tahun, warga lain ikut bertambah usia, keuangan dihitung, dan kejadian baru muncul.</p><button class="btn" style="width:100%" data-action="age">🎂 Tambah usia satu tahun</button>'+(G.actionUsed?'<div class="muted tiny" style="text-align:center;margin-top:8px">Aktivitas tahun ini sudah selesai.</div>':'')+'</div>';
  if(G.lastAnnualSummary.length)html+='<div class="notice">'+G.lastAnnualSummary.map(esc).join('<br>')+'</div>';
+ if(G.achievements.length||G.lineage.length)html+='<div class="card"><h2 class="section-title">Pencapaian dan warisan keluarga</h2><div class="row">'+G.achievements.map(a=>'<span class="pill green">🏅 '+esc(a)+'</span>').join('')+'</div>'+(G.lineage.length?'<p class="muted tiny">Generasi sebelumnya: '+G.lineage.map(x=>esc(x.name)+' (usia '+x.age+')').join(' → ')+'</p>':'<p class="muted tiny">Perjalanan keluargamu akan tercatat saat generasi berikutnya melanjutkan kisah.</p>')+'</div>';
  html+='<div class="card"><div class="flex"><h2 class="section-title">Catatan terbaru</h2><button class="btn secondary" data-tab="history">Lihat semua</button></div>'+(G.log.slice(0,3).map(l=>'<div class="item"><b class="tiny">Usia '+l.age+'</b><div class="muted tiny">'+esc(l.text)+'</div></div>').join('')||'<div class="empty">Belum ada catatan.</div>')+'</div>';
  return html;
 }
@@ -320,7 +321,7 @@ function applyJob(jobId){
  if(accepted){G.job={...job,rank:1};G.careerYears=0;addLog('Kamu diterima bekerja sebagai '+job.name+'.');notify('Lamaran diterima!')}else{G.confidence=clamp(G.confidence+1);addLog('Lamaran kerja sebagai '+job.name+' belum berhasil.');notify('Lamaran belum berhasil. Coba lagi tahun depan.')}render();
 }
 function enrollCollege(course){
- if(G.age<18||G.college||G.education>=3||G.money<6500000){notify('Syarat usia, biaya, atau status pendidikan belum terpenuhi.');return}if(!useAction('Mendaftar kuliah'))return;G.money-=6500000;G.college={course:course||pick(COURSES),year:1};G.education=Math.max(G.education,2);G.intelligence=clamp(G.intelligence+2);G.schoolLabel=G.college.course+' • Tahun 1';addLog('Kamu mendaftar kuliah jurusan '+G.college.course+'.');render();notify('Kamu resmi menjadi mahasiswa!');
+ if(G.age<18||G.college||G.education>=3||G.money<6500000){notify('Syarat usia, biaya, atau status pendidikan belum terpenuhi.');return}if(!useAction('Mendaftar kuliah'))return;G.money-=6500000;G.college={course:course||pick(COURSES),year:1};G.intelligence=clamp(G.intelligence+2);G.schoolLabel=G.college.course+' • Tahun 1';addLog('Kamu mendaftar kuliah jurusan '+G.college.course+'.');render();notify('Kamu resmi menjadi mahasiswa!');
 }
 function meetNpc(npcId){
  const n=findNpc(npcId);if(!n||!n.alive||G.age<18||n.age<18||n.partnerId){notify('Belum bisa berkenalan dengan orang tersebut.');return}if(!useAction('Berkenalan'))return;const r=addRelation(n,'Kenalan');r.relation=clamp(r.relation+rand(10,18));addLog('Kamu berkenalan dengan '+n.name+'.');render();
