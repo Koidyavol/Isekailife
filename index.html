@@ -879,7 +879,7 @@ function syncLeague(){
 }
 function promote(rankNames){
  var old=S.activeTier,club=S.club;
- for(var i=0;i<2;i++){var a=S.leagueTiers[i],b=S.leagueTiers[i+1],top=i===old?rankNames:simulateTier(a),bottom=simulateTier(b);
+ for(var i=0;i<2;i++){var a=S.leagueTiers[i],b=S.leagueTiers[i+1],top=i===old?rankNames:simulateTier(a),bottom=(i+1)===old?rankNames:simulateTier(b);
   top.slice(-2).forEach(function(n){var t=a.find(function(x){return x.name===n});if(t){a.splice(a.indexOf(t),1);b.push(t)}});
   bottom.slice(0,2).forEach(function(n){var t=b.find(function(x){return x.name===n});if(t){b.splice(b.indexOf(t),1);a.push(t)}});
  }
@@ -943,12 +943,22 @@ function renderPlayers(){
 }
 function setPlayerNation(i,n){var p=S.players[i];if(p){p.nationality=n;save(true);msg(p.name+' terdaftar untuk timnas '+n+'.')}}
 function createNationalCup(){
- var countries=Object.keys(EUROPE_DATA).sort(function(a,b){return clubBaseStrength(EUROPE_DATA[b][0])-clubBaseStrength(EUROPE_DATA[a][0])}).slice(0,16);if(!countries.includes(S.leagueCountry))countries[15]=S.leagueCountry;
- var teams=countries.map(function(n){var players=[],rating=clubBaseStrength(EUROPE_DATA[n][0]);if(n===S.leagueCountry){var pool=S.players.concat(...S.leagueTiers.flatMap(function(a){return a.flatMap(function(t){return S.worldRosters[t.name]||[]})})),seen=new Set();players=pool.filter(function(p){if(p.nationality!==n||seen.has(p.name))return false;seen.add(p.name);return true}).sort(function(a,b){return b.ovr-a.ovr}).slice(0,23)}
- while(players.length<23){var p=makePlayers(rating,n)[0];p.name='Prospek '+n+' '+(players.length+1);p.nationality=n;p.generatedRecord=true;players.push(p)}
- return{name:n,strength:rating+Math.random()*6-3,players:players}});
+ var europe=Object.keys(EUROPE_DATA).sort(function(a,b){return clubBaseStrength(EUROPE_DATA[b][0])-clubBaseStrength(EUROPE_DATA[a][0])});
+ var isWorld=S.season%4===0;
+ var globalNations=['Brazil','Argentina','Uruguay','Colombia','Chile','United States','Mexico','Canada','Japan','South Korea','Australia','Morocco','Senegal','Nigeria','Ghana','Egypt'];
+ var countries=isWorld?europe.slice(0,8).concat(globalNations.slice(0,8)):europe.slice(0,16);
+ if(!countries.includes(S.leagueCountry))countries[15]=S.leagueCountry;
+ var teams=countries.map(function(n){
+  var players=[],rating=EUROPE_DATA[n]?clubBaseStrength(EUROPE_DATA[n][0]):(n==='Brazil'||n==='Argentina'?89:77);
+  if(n===S.leagueCountry){
+   var pool=S.players.concat(...S.leagueTiers.flatMap(function(a){return a.flatMap(function(t){return S.worldRosters[t.name]||[]})})),seen=new Set();
+   players=pool.filter(function(p){if(p.nationality!==n||seen.has(p.name))return false;seen.add(p.name);return true}).sort(function(a,b){return b.ovr-a.ovr}).slice(0,23);
+  }
+  while(players.length<23){var p=makePlayers(rating,n)[0];p.name='Prospek '+n+' '+(players.length+1);p.nationality=n;p.generatedRecord=true;players.push(p)}
+  return{name:n,strength:rating+Math.random()*6-3,players:players};
+ });
  teams.sort(function(){return Math.random()-.5});var fx=[];for(var i=0;i<teams.length;i+=2)fx.push({a:teams[i],b:teams[i+1]});
- S.nationalCompetition={title:S.season%4===0?'Piala Dunia':'Piala Eropa',season:S.season,teams:teams,fixtures:fx,history:[],champion:null,round:'16 Besar'};
+ S.nationalCompetition={title:isWorld?'Piala Dunia':'Piala Eropa',season:S.season,teams:teams,fixtures:fx,history:[],champion:null,round:'16 Besar'};
 }
 function runNationalCup(){
  createNationalCup();var c=S.nationalCompetition,guard=0;
@@ -1017,6 +1027,25 @@ function finish(reset){
 function process(){P();economy();juniorRound();save(true)}
 function apply(m){track(m);return A(m)}
 function choose(){var r=C.apply(this,arguments);init();S.managerUnemployed=false;save(true);return r}
+function addTrainingFacilityBonus(){
+ var priorTrain=window.train;
+ if(typeof priorTrain!=='function'||window.fmTrainingFacilityWrapped)return;
+ window.fmTrainingFacilityWrapped=true;
+ window.train=function(){
+  var before=(S.players||[]).map(function(p){return p.developmentXP||0});
+  priorTrain();
+  var bonus=Math.max(0,(S.facilities&&S.facilities.training||1)-1);
+  if(bonus>0&&(S.weekAction||'').indexOf('Latihan')===0){
+   S.players.forEach(function(p,i){
+    if(!p.starter||p.injuryWeeks||p.banWeeks||p.ovr>=(p.potential||p.ovr))return;
+    p.developmentXP=(p.developmentXP||0)+Math.min(2,Math.floor(bonus/2)+1);
+    if(p.developmentXP>=4){p.developmentXP-=4;p.ovr=Math.min(p.potential||99,p.ovr+1)}
+   });
+   save(true);update();
+  }
+ };
+ train=window.train;
+}
 function initNav(){
  var nav=document.querySelector('.nav');if(nav&&!document.getElementById('navCareerPlus'))nav.insertAdjacentHTML('beforeend',
  '<button id="navCareerPlus" onclick="show(&quot;career&quot;,this)">👔 Karier</button>'+
@@ -1033,7 +1062,7 @@ var css=document.createElement('style');css.textContent='.nav{grid-template-colu
 window.render=render;window.show=show;window.finishSeason=finish;finishSeason=finish;window.processClubWeek=process;processClubWeek=process;window.applyLiveResult=apply;applyLiveResult=apply;window.chooseClub=choose;chooseClub=choose;
 window.upgradeFacility=upgrade;window.setTicketPrice=setPrice;window.signSponsor=signSponsor;window.resignFromClub=resign;window.updateJobCountry=updateJobCountry;window.applyForJob=applyJob;window.setPlayerCountry=setPlayerNation;window.promoteJunior=promoteJunior;
 window.saveCareerSlot=saveSlot;window.loadCareerSlot=loadSlot;window.exportCareer=exportCareer;window.importCareer=importCareer;
-init();initNav();if(S&&S.manager&&S.leagueCountry){news('Sistem karier lanjutan dan panduan posisi telah diaktifkan.','success');save(true)}
+init();initNav();addTrainingFacilityBonus();if(S&&S.manager&&S.leagueCountry){news('Sistem karier lanjutan dan panduan posisi telah diaktifkan.','success');save(true)}
 })();
 </script>
 
