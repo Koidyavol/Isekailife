@@ -863,6 +863,37 @@ function openProfile(npcId){
  document.getElementById('profile').style.display='flex';
 }
 
+
+function nextGeneration(npcId){
+ const child=findNpc(npcId);if(!child||!G.children.includes(npcId)){notify('Karakter generasi berikutnya tidak ditemukan.');return}
+ const old={name:G.name,age:G.age,job:G.job?G.job.name:(G.retiredJob||'Tidak diketahui')};
+ const previousPartner=findNpc(G.partnerId);
+ const familyAssets=Math.round(G.money+G.bank+G.familyWealth+G.properties.reduce((a,p)=>a+p.value,0));
+ const inherited=Math.max(0,familyAssets);
+ const oldChildren=G.children.slice();
+ G.lineage=G.lineage||[];G.lineage.push(old);
+ // The former spouse remains in the simulation as a widowed parent of the new generation.
+ if(previousPartner){previousPartner.partnerId=null;previousPartner.maritalStatus='Ditinggal pasangan';previousPartner.role=previousPartner.role||'Warga kota'}
+ const siblings=oldChildren.filter(id=>id!==npcId).map(id=>findNpc(id)).filter(Boolean);
+ G.name=child.name;G.gender=child.gender;G.age=0;
+ G.health=rand(80,98);G.happiness=rand(65,90);G.intelligence=rand(35,65);G.appearance=rand(40,85);G.confidence=rand(35,70);G.discipline=rand(35,65);
+ G.energy=85;G.stress=18;G.reputation=10;G.workPerformance=55;
+ G.money=Math.min(inherited,50000000);G.bank=0;G.investments=0;G.loan=0;G.familyWealth=Math.max(inherited-G.money,0);
+ G.parents=[makePerson(old.name,'Orang tua',92)];
+ if(previousPartner)G.parents.push(makePerson(previousPartner.name,'Orang tua',88));
+ G.siblings=siblings.map(n=>({name:n.name,age:n.age,relation:65,school:n.age<6?'Belum sekolah':n.age<13?'SD':n.age<16?'SMP':n.age<18?'SMA':'Lulus SMA'}));
+ G.children=[];G.partnerId=null;G.married=false;G.job=null;G.careerYears=0;G.retiredJob=null;G.pension=0;
+ G.college=null;G.education=0;G.schoolStage=0;G.schoolYear=0;G.schoolLabel='Belum sekolah';G.schoolScore=60;
+ G.relationships=[];G.properties=[];G.vehicles=[];G.business=null;
+ G.actionUsed=false;G.actionLabel='Belum ada';G.pendingEvent=null;G.dialogue=null;G.eventHistory=[];
+ G.inheritancePaid=false;G.visitCount=0;G.locationId='home';G.lastAnnualSummary=[];
+ G.log=[];G.lifeEnded=false;G.world=G.world.filter(n=>n.id!==npcId);G.nextId=Math.max(G.nextId||100,100);
+ addLog('Kamu melanjutkan kisah keluarga sebagai generasi berikutnya. '+old.name+' tercatat dalam silsilah keluargamu.');
+ if(previousPartner)addLog(previousPartner.name+' menjadi bagian dari keluarga yang membesarkan generasi baru.');
+ if(siblings.length)addLog('Kamu tumbuh bersama '+siblings.length+' saudara kandung.');
+ tab='home';render();notify('Generasi berikutnya dimulai!');
+}
+
 document.addEventListener('click',e=>{
  const tabBtn=e.target.closest('[data-tab]');if(tabBtn){tab=tabBtn.dataset.tab;render();return}
  const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action;
