@@ -1545,16 +1545,6 @@ function renderCup(){
 }
 
 function render(tab){
- if(tab==='squad'){renderSquad();document.getElementById('screen').insertAdjacentHTML('afterbegin',positionGuide());return}
- if(tab==='tactics'){renderTactics();document.getElementById('screen').insertAdjacentHTML('afterbegin',positionGuide());return}
- if(tab==='training'){renderTraining();return}
- if(tab==='contracts'){renderContracts();return}
- if(tab==='inbox'){renderInbox();return}
- if(tab==='reports'){renderReports();return}
- if(tab==='europe'){renderEurope();return}
- if(tab==='aiworld'){renderAI();return}
- if(tab==='cup'){renderCup();return}
- if(tab==='staff'){renderStaff();return}
  if(tab==='positions'){document.getElementById('screen').innerHTML=positionGuide();return}
  if(tab==='career'){renderCareer();return}
  if(tab==='facilities'){renderFacilities();return}
@@ -1564,7 +1554,9 @@ function render(tab){
  if(tab==='youth'){renderYouth();return}
  if(tab==='archives'){renderArchives();return}
  if(tab==='saves'){renderSaves();return}
- return R(tab);
+ var result=R(tab),screen=document.getElementById('screen');
+ if(screen&&(tab==='squad'||tab==='tactics'))screen.insertAdjacentHTML('afterbegin',positionGuide());
+ return result;
 }
 function show(tab,button){
  document.querySelectorAll('.nav button').forEach(function(b){b.classList.remove('on')});
@@ -1597,7 +1589,7 @@ function process(){
   var row=S.financeHistory&&S.financeHistory[S.financeHistory.length-1];
   if(row){row.wages=(row.wages||0)+staffCost;row.net=(row.net||0)-staffCost}
  }
- economy();juniorRound();runWorldWeek();save(true);
+ economy();juniorRound();save(true);
 }
 function apply(m){track(m);return A(m)}
 function choose(){
@@ -1641,7 +1633,7 @@ function initNav(){
  '<button onclick="show(&quot;aiworld&quot;,this)">🤖 Dunia AI</button>');
 }
 var css=document.createElement('style');css.textContent='.nav{grid-template-columns:repeat(4,minmax(0,1fr))}.nav button{min-height:42px;padding:8px 3px;font-size:12px}.fmPitch{background:linear-gradient(180deg,#286b49,#17452f);border:2px solid #a4d7ad;border-radius:12px;padding:10px;margin:10px 0;color:white;text-align:center}.fmRow{display:flex;justify-content:space-around;gap:4px;padding:8px 0}.fmRow span{background:#effaf1;color:#173b29;border-radius:20px;padding:5px 7px;font-size:11px;font-weight:900}.fmPosGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.fmPosCard{background:#0e1d16;padding:9px;border-radius:9px}.fmPosCard b{font-size:13px}.fmPosCard .small{margin-top:4px}.fmPosBadge{white-space:normal;line-height:1.2;max-width:100%;display:inline-block}@media(min-width:700px){.nav{grid-template-columns:repeat(6,minmax(0,1fr))}}';document.head.appendChild(css);
-window.render=render;window.show=show;window.finishSeason=finish;finishSeason=finish;window.processClubWeek=process;processClubWeek=process;window.applyLiveResult=apply;applyLiveResult=apply;window.recordFixtureResult=record;recordFixtureResult=record;window.chooseClub=choose;chooseClub=choose;
+window.render=render;window.show=show;window.finishSeason=finish;finishSeason=finish;window.processClubWeek=process;processClubWeek=process;window.applyLiveResult=apply;applyLiveResult=apply;window.chooseClub=choose;chooseClub=choose;
 window.upgradeFacility=upgrade;window.setTicketPrice=setPrice;window.signSponsor=signSponsor;window.resignFromClub=resign;window.updateJobCountry=updateJobCountry;window.applyForJob=applyJob;window.setPlayerCountry=setPlayerNation;window.filterPlayerDatabase=filterPlayerDatabase;window.promoteJunior=promoteJunior;
 window.saveCareerSlot=saveSlot;window.loadCareerSlot=loadSlot;window.exportCareer=exportCareer;window.importCareer=importCareer;
 window.togglePlayerAt=togglePlayerAt;window.negotiatePlayerAt=negotiatePlayerAt;window.sellPlayerAt=sellPlayerAt;
