@@ -293,7 +293,32 @@ var baseApplyLiveResult=applyLiveResult;
 applyLiveResult=function(m){if(!m||m.competition!=='cup'){baseApplyLiveResult(m);return}stopMatchClock();let f=m.f,x=m.score[0],y=m.score[1],userSide=f.a===0?0:1;(m.playerStats&&m.playerStats[userSide]||[]).forEach(v=>{let p=S.players.find(q=>q.id===v.id);if(!p)return;let st=p.seasonStats||{apps:0,goals:0,assists:0,ratingsTotal:0,avgRating:0};st.apps++;st.goals+=v.goals;st.assists+=v.assists;st.yellowCards=(st.yellowCards||0)+(v.yellowCards||0);st.redCards=(st.redCards||0)+(v.redCards||0);st.ratingsTotal+=v.rating;st.avgRating=st.ratingsTotal/st.apps;p.seasonStats=st});let rated=(m.playerStats||[]).flat().sort((a,b)=>b.rating-a.rating),best=rated[0]||{name:'-',rating:6};S.lastMatchReport={home:S.league[f.a].name,away:S.league[f.b].name,score:[x,y],potm:best.name,rating:Math.max(1,Math.min(10,best.rating)),competition:'cup',events:m.events.slice(-7).reverse()};settleCupFixture(f,x,y);if(f.penalties)m.events.push('Adu penalti '+f.penalties.join('-')+' • '+S.league[f.winner].name+' lolos');S.cup.fixtures.filter(q=>!q.done).forEach(q=>settleCupFixture(q,simulatedGoals(S.league[q.a].strength,S.league[q.b].strength,1.2),simulatedGoals(S.league[q.b].strength,S.league[q.a].strength)));completeCupRound();simulateCupWithoutUser();S.players.forEach(p=>{if(p.starter)p.fitness=Math.max(45,p.fitness-6)});S.liveMatch=null;update();save(true);render('dashboard')}
 var basePlayMatch=playMatch;
 playMatch=function(){let f=myfixture();if(!f){finishSeason();return}startLiveFixture(f,'league')}
-function ageCareerSquad(list,isUser,index){let retired=[];list.forEach(p=>{p.age=(p.age||20)+1;let potential=p.potential||Math.min(99,(p.ovr||55)+8);if(p.age<=23&&p.ovr<potential&&Math.random()<.28){let keys=[...TECH,...MENT,...PHYS],key=keys[Math.floor(Math.random()*keys.length)];p.attrs=p.attrs||makeAttr(p.ovr);p.attrs[key]=Math.min(99,(p.attrs[key]||p.ovr)+1);p.ovr=Math.min(potential,p.ovr+1)}else if(p.age>=32&&Math.random()<(p.pos==='GK'?.12:.22)){p.ovr=Math.max(35,p.ovr-1);if(p.attrs){let keys=['Pace','Stamina','Strength'],key=keys[Math.floor(Math.random()*keys.length)];p.attrs[key]=Math.max(25,(p.attrs[key]||p.ovr)-1)}}if(p.age>=40&&!p.starter&&list.length>15)retired.push(p)});retired.forEach(p=>list.splice(list.indexOf(p),1));if(!isUser&&index>0){while(list.length<16){let fresh=makePlayers(S.league[index].strength)[0];fresh.id='club'+index+'_regen_'+S.season+'_'+list.length+'_'+Math.floor(Math.random()*9999);fresh.name=first[Math.floor(Math.random()*first.length)]+' '+S.league[index].name.split(' ').slice(-1)[0];fresh.fromClub=index;fresh.starter=false;fresh.age=17+Math.floor(Math.random()*4);fresh.potential=Math.min(99,fresh.ovr+12+Math.floor(Math.random()*12));list.push(fresh)}refreshClubRosterStrength(index)}return retired}
+function ageCareerSquad(list,isUser,index){
+ let retired=[];
+ list.forEach(function(p){
+  p.age=(p.age||20)+1;
+  let potential=p.potential||Math.min(99,(p.ovr||55)+8);
+  if(p.age<=23&&p.ovr<potential&&Math.random()<.28){
+   let keys=[...TECH,...MENT,...PHYS],key=keys[Math.floor(Math.random()*keys.length)];
+   p.attrs=p.attrs||makeAttr(p.ovr);p.attrs[key]=Math.min(99,(p.attrs[key]||p.ovr)+1);p.ovr=Math.min(potential,p.ovr+1);
+  }else if(p.age>=32&&Math.random()<(p.pos==='GK'?.12:.22)){
+   p.ovr=Math.max(35,p.ovr-1);
+   if(p.attrs){let keys=['Pace','Stamina','Strength'],key=keys[Math.floor(Math.random()*keys.length)];p.attrs[key]=Math.max(25,(p.attrs[key]||p.ovr)-1)}
+  }
+  if(p.age>=40&&!p.starter&&list.length>15&&!p.loanedOut&&p.loanedFrom===undefined)retired.push(p);
+ });
+ retired.forEach(function(p){list.splice(list.indexOf(p),1)});
+ if(!isUser&&index>0){
+  while(list.length<16){
+   let fresh=makePlayers(S.league[index].strength)[0];
+   fresh.id='club'+index+'_regen_'+S.season+'_'+list.length+'_'+Math.floor(Math.random()*9999);
+   fresh.name=first[Math.floor(Math.random()*first.length)]+' '+S.league[index].name.split(' ').slice(-1)[0];
+   fresh.fromClub=index;fresh.starter=false;fresh.age=17+Math.floor(Math.random()*4);fresh.potential=Math.min(99,fresh.ovr+12+Math.floor(Math.random()*12));list.push(fresh);
+  }
+  refreshClubRosterStrength(index);
+ }
+ return retired;
+}
 function ageInactiveWorldRosters(){
  if(!S.worldRosters||!S.leagueTiers)return;
  var seen=new Set();
@@ -316,7 +341,7 @@ function ageInactiveWorldRosters(){
     if(p.attrs){var physical=['Pace','Stamina','Strength'],key=physical[Math.floor(Math.random()*physical.length)];p.attrs[key]=Math.max(25,(p.attrs[key]||p.ovr)-1)}
    }
   });
-  var retired=roster.filter(function(p){return p&&p.age>=40&&!p.starter&&roster.length>15});
+  var retired=roster.filter(function(p){return p&&p.age>=40&&!p.starter&&!p.loanedOut&&p.loanedFrom===undefined&&roster.length>15});
   retired.forEach(function(p){roster.splice(roster.indexOf(p),1)});
   var team=null;(S.leagueTiers||[]).some(function(tier){team=tier.find(function(t){return t.name===clubName});return !!team});
   while(roster.length<16){
@@ -839,18 +864,22 @@ function processWeek(){
  var loans=[];
  S.players.slice().forEach(function(p){if(p.loanedFrom!==undefined){p.loanWeeks=(p.loanWeeks||0)-1;if(p.loanWeeks<=0)loans.push(p)}});
  loans.forEach(function(p){
-  var clubName=p.loanClubName|| (S.league[p.loanedFrom]&&S.league[p.loanedFrom].name);
-  var roster=clubName&&S.worldRosters&&S.worldRosters[clubName]?S.worldRosters[clubName]:(S.clubRosters[p.loanedFrom]||[]);
+  var clubName=p.loanClubName||(S.league[p.loanedFrom]&&S.league[p.loanedFrom].name);
+  var activeIndex=clubName?S.league.findIndex(function(t){return t.name===clubName}):-1;
+  var roster=clubName&&S.worldRosters&&S.worldRosters[clubName]?S.worldRosters[clubName]:(activeIndex>0?S.clubRosters[activeIndex]:(S.clubRosters[p.loanedFrom]||[]));
   var source=roster.find(function(q){return String(q.id)===String(p.loanSourceId!==undefined?p.loanSourceId:p.id)&&q.loanedOut});
+  if(!source&&activeIndex>0){roster=S.clubRosters[activeIndex]||[];source=roster.find(function(q){return String(q.id)===String(p.loanSourceId!==undefined?p.loanSourceId:p.id)&&q.loanedOut})}
   if(source){source.loanedOut=false;source.starter=false}
   S.players=S.players.filter(function(q){return q!==p});
   if(clubName&&S.worldRosters)S.worldRosters[clubName]=roster;
+  if(activeIndex>0)S.clubRosters[activeIndex]=roster;
   news(p.name+' kembali ke '+(clubName||'klub asal')+' setelah masa pinjaman berakhir.','info');
  });
  aiContracts();aiTransfers();aiOffers();
  if(S.academy&&S.academy.season!==S.season){S.academy={season:S.season,prospects:makeProspects()};S.youthRecruitmentUsed=false}
  if(S.aiOffers.length>12)S.aiOffers=S.aiOffers.slice(-12);
- persistWorldClub(0);save(true);
+ S.league.forEach(function(t,i){persistWorldClub(i)});
+ save(true);
 }
 function finish(reset){
  var old=S.season,position=sorted().findIndex(function(t){return t.name===S.club})+1;
