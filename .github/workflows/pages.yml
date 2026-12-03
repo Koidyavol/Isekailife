@@ -27,7 +27,20 @@ jobs:
           const end = html.lastIndexOf('</script>');
           if (start < 0 || end < start) throw new Error('lifee.html script tag is missing');
           new Function(html.slice(start + 8, end));
-          console.log('Lifee JavaScript syntax OK');
+          const required = [
+            'function familyTreeHTML()',
+            'function lifeeEnsureFamily()',
+            'G.age=Math.max(0,Number(child.age)||0)',
+            'function retirePlayer()',
+            'function lifeStatsHTML()',
+            "'lifee_backup_v3'",
+            'data-tab="stats"',
+            'stats:lifeStatsHTML'
+          ];
+          for (const feature of required) {
+            if (!html.includes(feature)) throw new Error('Lifee regression check failed: ' + feature);
+          }
+          console.log('Lifee JavaScript syntax and feature regression checks OK');
           NODE
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
