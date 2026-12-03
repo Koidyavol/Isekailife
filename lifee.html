@@ -1189,6 +1189,141 @@ function crimeRehab(){
  addLog('Kamu mengikuti program pembinaan dan pemulihan.');render();notify('Progres pemulihan dicatat.');
 }
 
+
+/* LIFE EXPANSION STAGE 1 — family continuity and generation handoff */
+function lifeeEnsureFamily(){
+ if(!G)return;
+ G.version=3;
+ G.generation=Math.max(1,Number(G.generation)||1);
+ G.characterId=G.characterId||'player_root';
+ G.familyTree=Array.isArray(G.familyTree)?G.familyTree:[];
+ G.lineage=Array.isArray(G.lineage)?G.lineage:[];
+ G.parents=(G.parents||[]).map((p,i)=>({...p,id:p.id||('parent_'+G.characterId+'_'+i),alive:p.alive!==false,age:Math.max(0,Number(p.age)||40),relation:clamp(p.relation??75),salary:Math.max(0,Number(p.salary)||36000000),income:Math.max(0,Number(p.income??p.salary)||0)}));
+ G.siblings=(G.siblings||[]).map((p,i)=>({...p,id:p.id||('sibling_'+G.characterId+'_'+i),age:Math.max(0,Number(p.age)||0),relation:clamp(p.relation??65),alive:p.alive!==false}));
+ G.children=Array.from(new Set((G.children||[]).filter(Boolean)));
+ G.children.forEach(cid=>{const c=findNpc(cid);if(c){c.role='Anak';c.parents=Array.isArray(c.parents)?c.parents:[];if(!c.parents.includes('player'))c.parents.push('player')}});
+ G.deathRecord=G.deathRecord||null;
+ G.familyWealth=Math.max(0,Number(G.familyWealth)||0);
+}
+const __lifeeBaseEnsureWorldSystems=ensureWorldSystems;
+ensureWorldSystems=function(){__lifeeBaseEnsureWorldSystems();lifeeEnsureFamily()};
+const __lifeeBasePeopleHTML=peopleHTML;
+function familyTreeHTML(){
+ const parents=G.parents||[],siblings=G.siblings||[],partner=findNpc(G.partnerId);
+ const kids=(G.children||[]).map(findNpc).filter(Boolean);
+ const ancestors=(G.lineage||[]).slice().reverse();
+ let html='<div class="card"><div class="flex"><h2 class="section-title">Silsilah keluarga</h2><span class="pill purple">Generasi '+G.generation+'</span></div>';
+ html+='<div class="notice"><b>Generasi saat ini: '+esc(G.name)+'</b><br>Usia '+G.age+' • '+esc(G.job?G.job.name:G.retiredJob||'Belum bekerja')+'</div>';
+ html+='<h3 class="section-title">Orang tua</h3>';
+ html+=parents.length?parents.map(p=>'<div class="person"><div class="avatar">👤</div><div class="info"><b>'+esc(p.name)+'</b><small>'+esc(p.role||'Orang tua')+' • Usia '+p.age+' • '+(p.alive===false?'Telah wafat':'Masih hidup')+'</small></div></div>').join(''):'<div class="empty">Data orang tua belum tersedia.</div>';
+ html+='<h3 class="section-title" style="margin-top:15px">Saudara kandung</h3>';
+ html+=siblings.length?siblings.map(p=>'<div class="person"><div class="avatar">'+(p.gender==='Perempuan'?'👧':'🧑')+'</div><div class="info"><b>'+esc(p.name)+'</b><small>Usia '+p.age+' • Kedekatan '+clamp(p.relation)+'/100 • '+(p.alive===false?'Telah wafat':'Keluarga')+'</small></div></div>').join(''):'<div class="empty">Tidak ada saudara kandung yang tercatat.</div>';
+ html+='<h3 class="section-title" style="margin-top:15px">Pasangan dan keturunan</h3>';
+ html+=partner?'<div class="person"><div class="avatar">💑</div><div class="info"><b>'+esc(partner.name)+'</b><small>'+(G.married?'Pasangan hidup':'Pasangan')+' • Usia '+partner.age+'</small></div><button class="btn secondary" data-action="profile" data-id="'+partner.id+'">Profil</button></div>':'<div class="empty">Belum memiliki pasangan.</div>';
+ html+=kids.length?kids.map(c=>'<div class="person"><div class="avatar">'+(c.gender==='Perempuan'?'👧':'👦')+'</div><div class="info"><b>'+esc(c.name)+'</b><small>Anak • Usia '+c.age+' • '+(c.alive===false?'Telah wafat':esc(c.job||c.role||'Warga'))+'</small></div>'+(c.alive!==false?'<button class="btn secondary" data-action="profile" data-id="'+c.id+'">Profil</button>':'')+'</div>').join(''):'<div class="empty">Belum ada keturunan.</div>';
+ html+='<h3 class="section-title" style="margin-top:15px">Generasi terdahulu</h3>';
+ html+=ancestors.length?ancestors.map(a=>'<div class="item"><b>Generasi '+(a.generation||'')+' • '+esc(a.name)+'</b><div class="tiny muted">Usia '+a.age+' • '+esc(a.job||'Tidak bekerja')+' • '+(a.childrenCount||0)+' anak'+(a.deathCause?' • '+esc(a.deathCause):'')+'</div></div>').join(''):'<div class="empty">Silsilah akan bertambah ketika generasi berganti.</div>';
+ html+='</div>';return html;
+}
+peopleHTML=function(){return __lifeeBasePeopleHTML()+familyTreeHTML()};
+const __lifeeBaseAgeUp=ageUp;
+ageUp=function(){
+ if(!G||G.lifeEnded)return;
+ const before=G.age;
+ __lifeeBaseAgeUp();
+ if(!G||G.age===before)return;
+ if(G.lifeEnded){
+  G.deathRecord=G.deathRecord||{age:G.age,year:G.year,cause:'Usia lanjut',name:G.name};
+  G.pendingEvent=null;
+  addLog(G.name+' mengakhiri perjalanan hidup pada usia '+G.age+' tahun.');
+  render();
+  return;
+ }
+ if(G.age>=65){
+  const risk=Math.min(.12,.001+Math.max(0,G.age-65)*.0011+(G.health<35?.025:0)+(G.health<15?.055:0));
+  if(Math.random()<risk){
+   const cause=G.health<25?'Kondisi kesehatan yang menurun':'Usia lanjut';
+   G.lifeEnded=true;G.pendingEvent=null;G.deathRecord={age:G.age,year:G.year,cause,name:G.name};
+   addLog('Perjalanan hidup '+G.name+' berakhir pada usia '+G.age+' tahun karena '+cause.toLowerCase()+'.');
+   render();notify('Perjalanan hidup selesai.');
+  }
+ }
+};
+nextGeneration=function(npcId){
+ lifeeEnsureFamily();
+ const child=findNpc(npcId);
+ if(!child||!G.children.includes(npcId)||child.alive===false){notify('Pilih anak yang masih hidup untuk melanjutkan generasi.');return}
+ const oldPartner=findNpc(G.partnerId);
+ const oldChildren=G.children.slice();
+ const livingChildren=oldChildren.map(findNpc).filter(c=>c&&c.alive!==false);
+ const parentAssets=Math.max(0,Math.round((G.money||0)+(G.bank||0)+(G.investments||0)+(G.familyWealth||0)+(G.properties||[]).reduce((a,p)=>a+(p.value||0),0)+(G.vehicles||[]).reduce((a,v)=>a+(v==='car'?90000000:9000000),0)-(G.loan||0)));
+ const inheritanceShare=Math.floor(parentAssets/Math.max(1,livingChildren.length));
+ const oldSalary=G.job?.salary||G.pension||0;
+ const oldRecord={
+  generation:G.generation,name:G.name,gender:G.gender,age:G.age,job:G.job?G.job.name:(G.retiredJob||'Tidak bekerja'),
+  salary:oldSalary,education:educationLabel(),partner:oldPartner?oldPartner.name:null,
+  childrenCount:oldChildren.length,children:oldChildren.map(id=>{const n=findNpc(id);return n?{id:n.id,name:n.name,age:n.age}:null}).filter(Boolean),
+  deathCause:G.deathRecord?.cause||'Akhir perjalanan hidup',assets:parentAssets,year:G.year,
+  achievements:(G.achievements||[]).slice()
+ };
+ G.lineage=G.lineage||[];G.lineage.push(oldRecord);
+ G.familyTree=G.familyTree||[];G.familyTree.push({id:G.characterId||'player_root',name:G.name,generation:G.generation,age:G.age,children:oldRecord.children.map(c=>c.id),deathCause:oldRecord.deathCause});
+ if(oldPartner){oldPartner.partnerId=null;oldPartner.maritalStatus='Ditinggal pasangan';oldPartner.role=oldPartner.role||'Warga kota'}
+ const siblings=livingChildren.filter(n=>n.id!==npcId).map(n=>({id:n.id,name:n.name,gender:n.gender,age:n.age,relation:clamp(65+(n.relation||0)*.15),school:n.age<6?'Belum sekolah':n.age<13?'SD':n.age<16?'SMP':n.age<18?'SMA':'Lulus SMA',job:n.job||null,alive:n.alive!==false}));
+ const deceasedName=G.name, deceasedAge=G.age, deceasedGender=G.gender;
+ const parentOne={name:deceasedName,role:deceasedGender==='Laki-laki'?'Ayah':'Ibu',age:deceasedAge,relation:100,salary:oldSalary,income:0,job:oldRecord.job,alive:false};
+ const parentTwo=oldPartner?{name:oldPartner.name,role:oldPartner.gender==='Laki-laki'?'Ayah':'Ibu',age:oldPartner.age,relation:95,salary:oldPartner.salary||0,income:oldPartner.alive===false?0:(oldPartner.salary||0),job:oldPartner.job||oldPartner.role,alive:oldPartner.alive!==false}:null;
+ const nextPartner=child.partnerId&&child.partnerId!=='player'?findNpc(child.partnerId):null;
+ const nextChildren=(child.children||[]).filter(cid=>!!findNpc(cid));
+ const friendLinks=(child.socialLinks||[]).filter(link=>findNpc(link.id)&&findNpc(link.id).alive!==false);
+ const nextJob=JOBS.find(j=>j.id===child.jobId);
+ const ownWealth=Math.max(0,Number(child.wealth)||0);
+ G.characterId=child.id;G.generation=(G.generation||1)+1;
+ G.name=child.name;G.gender=child.gender;G.age=Math.max(0,Number(child.age)||0);
+ G.health=clamp(child.health??75);G.happiness=clamp(child.happiness??65);G.intelligence=clamp(child.intelligence??55);
+ G.appearance=clamp(child.appearance??55);G.confidence=clamp(child.confidence??55);G.discipline=clamp(child.discipline??55);
+ G.energy=75;G.stress=clamp(child.stress??25);G.reputation=clamp(child.reputation??10);G.workPerformance=clamp(child.performance??55);
+ G.money=Math.min(100000000,ownWealth+inheritanceShare);G.bank=0;G.investments=0;G.loan=0;G.familyWealth=Math.max(0,parentAssets-inheritanceShare);
+ G.parents=[parentOne];if(parentTwo)G.parents.push(parentTwo);
+ G.siblings=siblings;G.children=nextChildren;
+ G.partnerId=nextPartner?nextPartner.id:null;G.married=!!(nextPartner&&child.maritalStatus==='Menikah');
+ if(nextPartner){nextPartner.partnerId='player';nextPartner.maritalStatus=G.married?'Menikah':'Berpacaran'}
+ G.job=nextJob?{...nextJob,rank:Math.max(1,Number(child.careerLevel)||1),salary:Math.max(0,Number(child.salary)||nextJob.salary),workplace:child.workplace?.locationId||locationForJob(nextJob.id)}:null;
+ G.retiredJob=child.retiredJob||null;G.pension=child.pension||0;G.careerYears=child.careerYears||0;
+ G.education=clamp(child.education||0,0,4);G.college=child.student&&child.age>=18?{course:child.collegeCourse||'Program umum',year:Math.max(1,child.collegeYear||1)}:null;
+ G.schoolStage=child.age<6?0:child.age<=12?1:child.age<=15?2:child.age<=18?3:0;
+ G.schoolYear=child.schoolGrade||0;G.schoolLabel=child.role||educationLabel();G.schoolScore=clamp(child.schoolScore??60);
+ G.relationships=friendLinks.map(link=>({id:link.id,relation:clamp(link.closeness||35),type:'Teman',lastInteractionAge:link.lastInteractionAge??G.age,interactions:link.interactions||0,history:[]}));G.socialInbox=[];G.memories=[];
+ G.properties=[];G.vehicles=[];G.business=null;G.inheritancePaid=true;
+ G.birthYear=G.year-G.age;G.actionUsed=false;G.actionLabel='Belum ada';G.pendingEvent=null;G.dialogue=null;G.eventHistory=[];
+ G.deathRecord=null;G.lifeEnded=false;G.lastAnnualSummary=[];G.locationId='home';G.visitCount=0;
+ G.world=G.world.filter(n=>n.id!==npcId);
+ child.role=G.job?G.job.name:(G.college?'Mahasiswa':'Warga');child.parents=child.parents||[];
+ G.lifetimeStats=G.lifetimeStats||{};
+ G.lifetimeStats.generations=G.generation;
+ G.lifetimeStats.yearsLived=Number(G.lifetimeStats.yearsLived)||0;
+ addLog('Kamu melanjutkan kisah keluarga sebagai '+G.name+' pada usia '+G.age+' tahun. Umur, pendidikan, pekerjaan, dan kehidupan pribadinya tetap berlanjut.');
+ addLog(deceasedName+' tercatat sebagai orang tua yang telah wafat dalam silsilah keluarga.');
+ if(siblings.length)addLog('Kamu tetap terhubung dengan '+siblings.length+' saudara kandung.');
+ if(nextPartner)addLog('Hubunganmu dengan '+nextPartner.name+' tetap berlanjut.');
+ if(nextChildren.length)addLog('Kamu melanjutkan hidup bersama '+nextChildren.length+' anak dari generasi ini.');
+ tab='home';render();notify('Generasi '+G.generation+' dimulai.');
+};
+const __lifeeBaseHomeHTML=homeHTML;
+homeHTML=function(){
+ if(!G.lifeEnded)return __lifeeBaseHomeHTML();
+ const living=(G.children||[]).map(findNpc).filter(c=>c&&c.alive!==false);
+ const cause=G.deathRecord?.cause||'Akhir perjalanan hidup';
+ let html='<div class="event"><div class="eyebrow">AKHIR PERJALANAN • GENERASI '+G.generation+'</div><h3>Kenangan hidup '+esc(G.name)+'</h3><p>'+esc(G.name)+' telah menjalani kehidupan selama '+G.age+' tahun. Perjalanan berakhir karena '+esc(cause.toLowerCase())+'.</p><div class="grid"><div class="stat"><div class="l">Usia terakhir</div><div class="n">'+G.age+' tahun</div></div><div class="stat"><div class="l">Pencapaian</div><div class="n">'+(G.achievements||[]).length+'</div></div><div class="stat"><div class="l">Anak</div><div class="n">'+G.children.length+'</div></div><div class="stat"><div class="l">Kekayaan tercatat</div><div class="n" style="font-size:14px">'+fmt((G.money||0)+(G.bank||0)+(G.investments||0)+(G.familyWealth||0))+'</div></div></div>';
+ html+='<h3 class="section-title" style="margin-top:15px">Penerus keluarga</h3>';
+ html+=living.length?living.map(c=>'<button class="choice" data-action="nextgen" data-id="'+c.id+'">Lanjutkan sebagai '+esc(c.name)+'<small>Usia '+c.age+' • '+esc(c.job||c.role||'Warga')+' • Pendidikan '+(c.education||0)+'</small></button>').join(''):'<div class="empty">Belum ada anak yang dapat melanjutkan generasi ini.</div>';
+ html+='<button class="btn secondary" data-action="restart">Mulai keluarga baru</button></div>';
+ html+='<div class="card"><h2 class="section-title">Warisan kehidupan</h2>'+(G.lineage||[]).slice().reverse().map(a=>'<div class="item"><b>'+esc(a.name)+'</b><div class="tiny muted">Generasi '+a.generation+' • Usia '+a.age+' • '+esc(a.job||'Tidak bekerja')+'</div></div>').join('')+'<p class="tiny muted">Pilih anak yang masih hidup untuk meneruskan nama, pendidikan, pasangan, keturunan, dan bagian warisan keluarga.</p></div>';
+ return html;
+};
+lifeeEnsureFamily();
+/* END LIFE EXPANSION STAGE 1 */
+
 document.addEventListener('click',e=>{
  const tabBtn=e.target.closest('[data-tab]');if(tabBtn){tab=tabBtn.dataset.tab;render();return}
  const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action;
