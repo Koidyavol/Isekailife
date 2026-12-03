@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#10131d">
 <title>Lifee 2.0 — Simulasi Kehidupan</title>
 <style>
@@ -603,7 +603,7 @@ function applyJob(jobId){
  render();
 }
 function meetNpc(npcId){
- const n=findNpc(npcId);if(!n||!n.alive||G.age<6||n.age<6||n.partnerId){notify('Belum bisa berkenalan dengan warga tersebut.');return}
+ const n=findNpc(npcId);if(!n||!n.alive||G.age<6||n.age<6){notify('Belum bisa berkenalan dengan warga tersebut.');return}
  if(!useAction('Berkenalan'))return;const r=addRelation(n,'Kenalan');const gain=rand(10,16);r.relation=clamp(r.relation+gain);n.relation=r.relation;rememberRelationship(n,r,'Pertama kali berkenalan di '+((LIFE_LOCATIONS.find(l=>l.id===n.locationId)||{}).name||'lingkungan kota'),gain);
  G.confidence=clamp(G.confidence+1);addLog('Kamu berkenalan dengan '+n.name+' di '+((LIFE_LOCATIONS.find(l=>l.id===n.locationId)||{}).name||'lingkungan kota')+'.');render();
 }
@@ -767,7 +767,7 @@ function simulateNpcSocialAnnual(){
   let candidates=active.filter(other=>other.id!==n.id&&Math.abs(other.age-n.age)<=maxGap&&!processedPairs.has([n.id,other.id].sort().join(':')));
   candidates=candidates.filter(other=>{
    const sameSchool=!!(n.schoolId&&other.schoolId&&n.schoolId===other.schoolId);
-   const sameWork=!!(n.jobId&&other.jobId&&n.jobId===other.jobId);
+   const sameWork=!!(n.workplace?.locationId&&other.workplace?.locationId&&n.workplace.locationId===other.workplace.locationId);
    const samePlace=n.locationId&&other.locationId&&n.locationId===other.locationId;
    return sameSchool||sameWork||samePlace;
   });
@@ -1592,6 +1592,269 @@ loadSaved=function(){
  return false;
 };
 /* END LIFE EXPANSION STAGE 3 */
+
+
+/* LIFE EXPANSION STAGE 4 — FAMILY, CAREER AND WORLD CONSISTENCY */
+locationForJob=function(jobId){
+ if(['doctor','nurse'].includes(jobId))return 'clinic';
+ if(['helper','sales'].includes(jobId))return 'market';
+ if(['barista','cook'].includes(jobId))return 'cafe';
+ if(['engineer','architect'].includes(jobId))return 'workshop';
+ if(['journalist','designer'].includes(jobId))return 'news';
+ if(jobId==='lawyer')return 'court';
+ if(jobId==='teacher')return 'sma';
+ return 'office';
+};
+
+const __lifeeEnsureBeforeFinal=ensureWorldSystems;
+ensureWorldSystems=function(){
+ __lifeeEnsureBeforeFinal();
+ if(!G)return;
+ G.generation=Math.max(1,Number(G.generation)||1);
+ G.characterId=String(G.characterId||'player_root');
+ G.familyTree=Array.isArray(G.familyTree)?G.familyTree:[];
+ G.lineage=Array.isArray(G.lineage)?G.lineage:[];
+ G.careerHistory=Array.isArray(G.careerHistory)?G.careerHistory.slice(-60):[];
+ G.socialInbox=Array.isArray(G.socialInbox)?G.socialInbox.slice(-25):[];
+ G.memories=Array.isArray(G.memories)?G.memories.slice(-150):[];
+ G.eventHistory=Array.isArray(G.eventHistory)?G.eventHistory.slice(-150):[];
+ G.children=Array.from(new Set((G.children||[]).filter(Boolean)));
+ G.relationships=Array.isArray(G.relationships)?G.relationships:[];
+ G.relationships.forEach(r=>{
+  r.relation=clamp(r.relation??0);
+  r.interactions=Math.max(0,Number(r.interactions)||0);
+  r.history=Array.isArray(r.history)?r.history.slice(-8):[];
+ });
+ G.parents=(G.parents||[]).map((p,i)=>({...p,id:p.id||('parent_'+G.characterId+'_'+i)}));
+ G.siblings=(G.siblings||[]).map((p,i)=>({...p,id:p.id||('sibling_'+G.characterId+'_'+i)}));
+ if(G.job){
+  const job=JOBS.find(j=>j.id===G.job.id);
+  const loc=typeof G.job.workplace==='string'?G.job.workplace:G.job.workplace?.locationId;
+  G.job.workplace=LIFE_LOCATIONS.some(x=>x.id===loc)?loc:locationForJob(G.job.id);
+  G.job.salary=Math.max(0,Number(G.job.salary)||(job?.salary||0));
+  G.job.rank=Math.max(1,Number(G.job.rank)||1);
+ }
+ (G.world||[]).forEach(n=>{
+  n.children=Array.isArray(n.children)?Array.from(new Set(n.children.filter(Boolean))):[];
+  n.parents=Array.isArray(n.parents)?Array.from(new Set(n.parents.filter(Boolean))):[];
+  n.socialLinks=Array.isArray(n.socialLinks)?n.socialLinks.slice(0,8):[];
+  n.careerHistory=Array.isArray(n.careerHistory)?n.careerHistory.slice(0,12):[];
+  if(n.jobId){
+   const job=JOBS.find(j=>j.id===n.jobId);
+   if(job){
+    n.job=job.name;
+    n.salary=Math.max(0,Number(n.salary)||job.salary);
+    const place=locationForJob(n.jobId);
+    n.workplace={locationId:place,name:(LIFE_LOCATIONS.find(x=>x.id===place)||{}).name||'Tempat kerja'};
+   }
+  }
+ });
+ G.children.forEach(cid=>{
+  const child=findNpc(cid);
+  if(!child)return;
+  child.role='Anak';
+  child.parents=Array.isArray(child.parents)?child.parents.filter(id=>id!=='player'):[];
+  if(!child.parents.includes(G.characterId))child.parents.push(G.characterId);
+ });
+ G.jobReviewStrikes=Math.max(0,Math.min(3,Number(G.jobReviewStrikes)||0));
+};
+
+const __lifeeNpcFamilyBeforeFinal=simulateNpcFamily;
+simulateNpcFamily=function(){
+ __lifeeNpcFamilyBeforeFinal();
+ const byId=new Map(G.world.map(n=>[n.id,n]));
+ G.world.forEach(n=>{
+  n.children=Array.isArray(n.children)?Array.from(new Set(n.children.filter(Boolean))):[];
+  n.parents=Array.isArray(n.parents)?Array.from(new Set(n.parents.filter(Boolean))):[];
+  n.children.forEach(cid=>{
+   const child=byId.get(cid);
+   if(child&&!child.parents.includes(n.id))child.parents.push(n.id);
+  });
+  if(n.partnerId&&n.partnerId!=='player'){
+   const partner=byId.get(n.partnerId);
+   if(!partner||!partner.alive){n.partnerId=null;n.maritalStatus='Ditinggal pasangan';n.partnerYears=0}
+   else if(!partner.partnerId)partner.partnerId=n.id;
+   else if(partner.partnerId!==n.id)n.partnerId=null;
+  }
+ });
+};
+
+const __lifeeNextGenBeforeFinal=nextGeneration;
+nextGeneration=function(npcId){
+ const child=findNpc(npcId);
+ if(!child||!G.children.includes(npcId)||child.alive===false){
+  __lifeeNextGenBeforeFinal(npcId);
+  return;
+ }
+ const previousGeneration=G.generation||1;
+ const inheritedAge=Math.max(0,Number(child.age)||0);
+ const childHistory=Array.isArray(child.careerHistory)?child.careerHistory.slice(-60):[];
+ const childPromotionCount=childHistory.filter(x=>x.type==='Promosi'||x.type==='Pindah ke posisi lebih tinggi').length;
+ const childJob=child.jobId||null;
+ const childRetired=child.retiredJob||null;
+ const childSalary=Math.max(0,Number(child.salary)||0);
+ const childCareerYears=Math.max(0,Number(child.careerYears)||0);
+ const childMarried=!!(child.partnerId&&child.maritalStatus==='Menikah');
+ const childChildren=Array.isArray(child.children)?child.children.length:0;
+ __lifeeNextGenBeforeFinal(npcId);
+ if(!G||G.generation<=previousGeneration)return;
+ G.careerHistory=childHistory;
+ G.jobReviewStrikes=Math.max(0,Number(child.jobReviewStrikes)||0);
+ G.promotionCount=Math.max(0,childPromotionCount);
+ lifeeEnsureStats();
+ const stats=G.lifetimeStats;
+ stats.yearsLived=Math.max(0,Number(stats.yearsLived)||0)+inheritedAge;
+ stats.generations=G.generation;
+ stats.childrenBorn=Math.max(0,Number(stats.childrenBorn)||0)+childChildren;
+ if(childJob||childRetired)stats.jobsStarted=Math.max(0,Number(stats.jobsStarted)||0)+1;
+ stats.promotions=Math.max(0,Number(stats.promotions)||0)+childPromotionCount;
+ stats.bestSalary=Math.max(Number(stats.bestSalary)||0,childSalary);
+ stats.longestCareer=Math.max(Number(stats.longestCareer)||0,childCareerYears);
+ if(childMarried)stats.marriages=Math.max(0,Number(stats.marriages)||0)+1;
+ G.birthYear=G.year-G.age;
+ ensureWorldSystems();
+ saveGame(true);
+ render();
+};
+
+const __lifeeResignBeforeFinal=resignJob;
+resignJob=function(){
+ if(!G?.job){notify('Kamu belum memiliki pekerjaan.');return}
+ if(!useAction('Mengundurkan diri'))return;
+ __lifeeResignBeforeFinal();
+};
+const __lifeeRetireBeforeFinal=retirePlayer;
+retirePlayer=function(){
+ if(!G?.job||G.age<60){notify('Pensiun tersedia mulai usia 60 tahun saat masih bekerja.');return}
+ if(!useAction('Pensiun'))return;
+ __lifeeRetireBeforeFinal();
+};
+
+const __lifeeAgeBeforePerformanceReview=ageUp;
+ageUp=function(){
+ const beforeAge=G?.age;
+ const beforeJobId=G?.job?.id||null;
+ __lifeeAgeBeforePerformanceReview();
+ if(!G||G.age===beforeAge||!G.job||G.job.id!==beforeJobId)return;
+ if(G.workPerformance<=15){
+  G.jobReviewStrikes=(G.jobReviewStrikes||0)+1;
+  if(G.jobReviewStrikes===1)addLog('Peringatan kinerja pertama: performa kerja perlu segera ditingkatkan.');
+  else if(G.jobReviewStrikes===2)addLog('Peringatan terakhir dari tempat kerja. Performa harus membaik pada evaluasi berikutnya.');
+  if(G.jobReviewStrikes>=3){
+   const former={...G.job};
+   lifeeCareerLog('Diberhentikan',former,'Performa kerja tidak memenuhi standar setelah beberapa evaluasi');
+   G.job=null;G.retiredJob=null;G.careerYears=0;G.jobReviewStrikes=0;
+   G.workPerformance=clamp(Math.max(20,G.workPerformance));
+   addLog('Kamu diberhentikan dari pekerjaan sebagai '+former.name+' setelah tiga evaluasi kinerja yang buruk. Kamu masih dapat melamar pekerjaan lain.');
+   notify('Kamu diberhentikan dari pekerjaan.');
+  }
+ }else{
+  G.jobReviewStrikes=Math.max(0,(G.jobReviewStrikes||0)-1);
+ }
+ saveGame(true);
+ render();
+};
+
+const __lifeeCareerHtmlBeforeCoworkers=careerHTML;
+careerHTML=function(){
+ let html=__lifeeCareerHtmlBeforeCoworkers();
+ html=html.replace('data-action="resign">','data-action="resign" '+(G.actionUsed||G.pendingEvent?'disabled':'')+'>');
+ if(!G.job)return html;
+ const locationId=typeof G.job.workplace==='string'?G.job.workplace:G.job.workplace?.locationId||locationForJob(G.job.id);
+ const coworkers=G.world.filter(n=>n.alive&&n.jobId&&n.workplace?.locationId===locationId).sort((a,b)=>(b.performance||0)-(a.performance||0)).slice(0,8);
+ html+='<div class="card"><h2 class="section-title">Rekan kerja</h2><p class="tiny muted">Warga yang bekerja di lokasi yang sama. Kenali mereka untuk membangun jaringan profesional.</p>';
+ html+=coworkers.length?coworkers.map(n=>{
+  const relation=relationFor(n);
+  const action=relation?'activity':'meet';
+  const label=relation?'Bicara':'Kenalan';
+  const args=relation?'data-kind="talk" data-target="'+n.id+'"':'data-id="'+n.id+'"';
+  return '<div class="person"><div class="avatar">'+(n.gender==='Perempuan'?'👩':'👨')+'</div><div class="info"><b>'+esc(n.name)+'</b><small>'+esc(n.job||'Pekerja')+' • Performa '+clamp(n.performance)+'/100</small></div><button class="btn secondary" data-action="profile" data-id="'+n.id+'">Profil</button><button class="btn secondary" data-action="'+action+'" '+args+' '+(G.actionUsed||G.pendingEvent?'disabled':'')+'>'+label+'</button></div>';
+ }).join(''):'<div class="empty">Belum ada rekan kerja yang tercatat di tempat ini.</div>';
+ html+='</div>';
+ return html;
+};
+/* END LIFE EXPANSION STAGE 4 */
+
+/* LIFE EXPANSION STAGE 5 — SAVE RECOVERY, MOBILE ACCESSIBILITY AND PERFORMANCE */
+const __lifeeMigrateBeforeFinal=migrateSave;
+migrateSave=function(input){
+ if(!input||typeof input!=='object'||Array.isArray(input))return null;
+ let safe=input;
+ if(input.world!==undefined&&!Array.isArray(input.world))safe={...input,world:[]};
+ const migrated=__lifeeMigrateBeforeFinal(safe);
+ if(!migrated||typeof migrated!=='object')return null;
+ G=migrated;
+ G.version=4;
+ G.world=Array.isArray(G.world)?G.world:[];
+ G.log=Array.isArray(G.log)?G.log:[];
+ G.parents=Array.isArray(G.parents)?G.parents:[];
+ G.siblings=Array.isArray(G.siblings)?G.siblings:[];
+ G.children=Array.isArray(G.children)?G.children:[];
+ G.relationships=Array.isArray(G.relationships)?G.relationships:[];
+ G.achievements=Array.isArray(G.achievements)?G.achievements:[];
+ G.lineage=Array.isArray(G.lineage)?G.lineage:[];
+ G.familyTree=Array.isArray(G.familyTree)?G.familyTree:[];
+ return G;
+};
+
+let lifeeLastSavedPayload='';
+saveGame=function(silent){
+ if(!G)return;
+ try{
+  lifeeEnsureFamily();
+  lifeeEnsureCareer();
+  lifeeEnsureStats();
+  G.version=4;
+  let payload=JSON.stringify(G);
+  if(payload===lifeeLastSavedPayload)return;
+  G.lastSavedAt=new Date().toISOString();
+  payload=JSON.stringify(G);
+  localStorage.setItem(SAVE_KEY,payload);
+  lifeeLastSavedPayload=payload;
+  try{localStorage.setItem('lifee_backup_v4',payload)}catch(backupError){}
+  if(!silent)notify('Progres tersimpan di perangkat ini.');
+ }catch(error){
+  if(!silent)notify('Penyimpanan gagal. Browser mungkin kehabisan ruang.');
+ }
+};
+loadSaved=function(){
+ const keys=[SAVE_KEY,'lifee_backup_v4','lifee_backup_v3','lifee_save_v1'];
+ for(const key of keys){
+  try{
+   const raw=localStorage.getItem(key);
+   if(!raw)continue;
+   const parsed=migrateSave(JSON.parse(raw));
+   if(!parsed)continue;
+   G=parsed;
+   ensureWorldSystems();
+   lifeeLastSavedPayload='';
+   saveGame(true);
+   return true;
+  }catch(error){}
+ }
+ return false;
+};
+const __lifeeRestartBeforeFinal=restart;
+restart=function(){
+ if(G&&!confirm('Mulai kehidupan baru? Progres tersimpan akan diganti.'))return;
+ G=null;
+ lifeeLastSavedPayload='';
+ [SAVE_KEY,'lifee_backup_v4','lifee_backup_v3','lifee_save_v1'].forEach(key=>{
+  try{localStorage.removeItem(key)}catch(error){}
+ });
+ document.getElementById('app').style.display='none';
+ document.getElementById('welcome').style.display='block';
+ openSetup();
+};
+window.addEventListener('pagehide',()=>saveGame(true));
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){
+  const profile=document.getElementById('profile');
+  const setup=document.getElementById('setup');
+  if(profile?.style.display==='flex')profile.style.display='none';
+  else if(setup?.style.display==='flex')setup.style.display='none';
+ }
+});
 
 document.addEventListener('click',e=>{
  const tabBtn=e.target.closest('[data-tab]');if(tabBtn){tab=tabBtn.dataset.tab;render();return}
