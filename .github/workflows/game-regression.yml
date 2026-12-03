@@ -26,3 +26,5 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run career regression
         run: node game-regression.cjs
+      - name: Run Lifee event regression
+        run: node lifee-event-regression.cjs
