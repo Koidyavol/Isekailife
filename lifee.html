@@ -1878,6 +1878,38 @@ simulateWorld=function(){
 };
 /* END CAREER AUDIT FIX */
 
+
+/* LIFE EXPANSION FAMILY LINK FIX — stable generation parent IDs */
+lifeeEnsureFamily=function(){
+ if(!G)return;
+ G.version=4;
+ G.generation=Math.max(1,Number(G.generation)||1);
+ G.characterId=String(G.characterId||'player_root');
+ G.familyTree=Array.isArray(G.familyTree)?G.familyTree:[];
+ G.lineage=Array.isArray(G.lineage)?G.lineage:[];
+ G.parents=(G.parents||[]).map((p,i)=>({
+  ...p,id:p.id||('parent_'+G.characterId+'_'+i),
+  alive:p.alive!==false,age:Math.max(0,Number(p.age)||40),
+  relation:clamp(p.relation??75),salary:Math.max(0,Number(p.salary)||36000000),
+  income:Math.max(0,Number(p.income??p.salary)||0)
+ }));
+ G.siblings=(G.siblings||[]).map((p,i)=>({
+  ...p,id:p.id||('sibling_'+G.characterId+'_'+i),
+  age:Math.max(0,Number(p.age)||0),relation:clamp(p.relation??65),alive:p.alive!==false
+ }));
+ G.children=Array.from(new Set((G.children||[]).filter(Boolean)));
+ G.children.forEach(cid=>{
+  const child=findNpc(cid);
+  if(!child)return;
+  child.role='Anak';
+  child.parents=Array.isArray(child.parents)?child.parents.filter(id=>id!=='player'):[];
+  if(!child.parents.includes(G.characterId))child.parents.push(G.characterId);
+ });
+ G.deathRecord=G.deathRecord||null;
+ G.familyWealth=Math.max(0,Number(G.familyWealth)||0);
+};
+/* END FAMILY LINK FIX */
+
 document.addEventListener('click',e=>{
  const tabBtn=e.target.closest('[data-tab]');if(tabBtn){tab=tabBtn.dataset.tab;render();return}
  const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action;
