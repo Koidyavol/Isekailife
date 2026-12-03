@@ -1856,6 +1856,28 @@ document.addEventListener('keydown',e=>{
  }
 });
 
+
+/* LIFE EXPANSION CAREER AUDIT FIX — NPC PROMOTION HISTORY */
+const __lifeeNpcCareerHistoryBeforeFinal=simulateWorld;
+simulateWorld=function(){
+ const before=new Map((G.world||[]).map(n=>[n.id,{
+  level:Number(n.careerLevel)||1,age:n.age,
+  historyLength:Array.isArray(n.careerHistory)?n.careerHistory.length:0
+ }]));
+ __lifeeNpcCareerHistoryBeforeFinal();
+ for(const n of G.world){
+  const old=before.get(n.id);
+  if(!old||!n.alive||n.age>=65||(Number(n.careerLevel)||1)<=old.level)continue;
+  n.careerHistory=Array.isArray(n.careerHistory)?n.careerHistory:[];
+  const alreadyRecorded=n.careerHistory.some(h=>h.age===n.age&&(h.type==='Promosi'||h.type==='Pindah ke posisi lebih tinggi'));
+  if(!alreadyRecorded){
+   n.careerHistory.unshift({age:n.age,job:n.job||'Pekerjaan',type:'Promosi',salary:n.salary||0,rank:n.careerLevel||1});
+   n.careerHistory=n.careerHistory.slice(0,12);
+  }
+ }
+};
+/* END CAREER AUDIT FIX */
+
 document.addEventListener('click',e=>{
  const tabBtn=e.target.closest('[data-tab]');if(tabBtn){tab=tabBtn.dataset.tab;render();return}
  const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action;
