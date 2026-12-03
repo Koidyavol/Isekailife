@@ -870,11 +870,19 @@ function peopleHTML(){
  return html+'</div>';
 }
 function openProfile(npcId){
- const n=findNpc(npcId);if(!n)return;const r=relationFor(n),partner=n.partnerId&&n.partnerId!=='player'?findNpc(n.partnerId):null;
+ const n=findNpc(npcId);if(!n)return;
+ const r=relationFor(n),partner=n.partnerId&&n.partnerId!=='player'?findNpc(n.partnerId):null;
  const parents=(n.parents||[]).map(pid=>{const p=findNpc(pid);return p?p.name:pid==='player'?G.name:null}).filter(Boolean);
  const children=(n.children||[]).map(cid=>findNpc(cid)).filter(Boolean);
  const body=document.getElementById('profileBody');
- body.innerHTML='<div class="avatar" style="width:60px;height:60px;font-size:28px;margin:12px 0">'+(n.gender==='Perempuan'?'👩':'👨')+'</div><h2 style="margin:4px 0">'+esc(n.name)+'</h2><p class="muted">'+esc(n.role)+' • '+esc(n.personality)+'</p><div class="grid"><div class="stat"><div class="l">Usia</div><div class="n">'+n.age+'</div></div><div class="stat"><div class="l">Kesehatan</div><div class="n">'+n.health+'</div></div><div class="stat"><div class="l">Pendidikan</div><div class="n">'+(n.education||0)+'</div></div><div class="stat"><div class="l">Kedekatan</div><div class="n">'+(r?r.relation:0)+'</div></div></div><div class="notice" style="margin:12px 0">Pekerjaan: '+esc(n.job||n.role)+'<br>Pendapatan: '+fmt(n.salary||0)+'/tahun<br>Lokasi rutin: '+esc((LIFE_LOCATIONS.find(l=>l.id===n.locationId)||{}).name||'Rumah')+'<br>Rutinitas: '+esc(n.routine||'Kegiatan harian')+'<br>Status: '+esc(n.maritalStatus)+'</div>'+(parents.length?'<p class="tiny muted">Orang tua: '+parents.map(esc).join(', ')+'</p>':'')+(partner?'<p class="tiny muted">Pasangan: '+esc(partner.name)+'</p>':'')+(children.length?'<p class="tiny muted">Anak: '+children.map(c=>esc(c.name)).join(', ')+'</p>':'')+'<button class="btn secondary" data-action="closeProfile">Tutup profil</button>';
+ const statRows=[
+  ['Kesehatan',n.health,'💚'],
+  ['Kebahagiaan',n.happiness,'😊'],
+  ['Kecerdasan',n.intelligence,'🧠'],
+  ['Performa',n.performance??55,'⭐'],
+  ['Kedekatan',r?r.relation:(n.relation||0),'🤝']
+ ];
+ body.innerHTML='<div class="avatar" style="width:60px;height:60px;font-size:28px;margin:12px 0">'+(n.gender==='Perempuan'?'👩':'👨')+'</div><h2 style="margin:4px 0">'+esc(n.name)+'</h2><p class="muted">'+esc(n.role)+' • '+esc(n.personality)+'</p><div class="grid"><div class="stat"><div class="l">Usia</div><div class="n">'+n.age+'</div></div><div class="stat"><div class="l">Pendidikan</div><div class="n">'+(n.education||0)+'</div></div><div class="stat"><div class="l">Pendapatan/tahun</div><div class="n" style="font-size:14px">'+fmt(n.salary||0)+'</div></div><div class="stat"><div class="l">Kekayaan</div><div class="n" style="font-size:14px">'+fmt(n.wealth||0)+'</div></div></div><div class="card" style="padding:12px;margin:12px 0"><b class="tiny">STATISTIK WARGA</b>'+statRows.map(x=>'<div style="margin:9px 0"><div class="flex tiny"><span>'+x[2]+' '+x[0]+'</span><b>'+clamp(x[1])+'/100</b></div><div class="meter"><i style="width:'+clamp(x[1])+'%"></i></div></div>').join('')+'</div><div class="notice" style="margin:12px 0">Pekerjaan: '+esc(n.job||n.role)+'<br>Pendapatan: '+fmt(n.salary||0)+'/tahun<br>Lokasi rutin: '+esc((LIFE_LOCATIONS.find(l=>l.id===n.locationId)||{}).name||'Rumah')+'<br>Rutinitas: '+esc(n.routine||'Kegiatan harian')+'<br>Status: '+esc(n.maritalStatus||'Tidak diketahui')+'</div>'+(parents.length?'<p class="tiny muted">Orang tua: '+parents.map(esc).join(', ')+'</p>':'')+(partner?'<p class="tiny muted">Pasangan: '+esc(partner.name)+'</p>':'')+(children.length?'<p class="tiny muted">Anak: '+children.map(c=>esc(c.name)).join(', ')+'</p>':'')+'<button class="btn secondary" data-action="closeProfile">Tutup profil</button>';
  document.getElementById('profile').style.display='flex';
 }
 
