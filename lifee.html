@@ -616,33 +616,87 @@ function startConversation(npcId){
  const n=findNpc(npcId);if(!n||!n.alive){notify('Warga ini sudah tidak tersedia.');return}
  if(!useAction('Mengobrol dengan '+n.name))return;
  const r=addRelation(n,relationFor(n)?null:'Kenalan');
- const intros={Ramah:['Hai! Senang bisa ngobrol denganmu.','Wah, pas sekali kamu datang. Ada cerita baru?','Halo! Hari ini terasa menyenangkan, ya.'],Pendiam:['Oh, halo. Ada yang ingin kamu bicarakan?','Hai… aku sedang menikmati suasana tenang.','Halo. Senang ada teman bicara.'],Ambisius:['Halo! Aku sedang memikirkan rencana masa depanku.','Hai! Aku punya target baru yang ingin kucapai.','Kebetulan, aku lagi semangat mengejar sesuatu.'],Kreatif:['Hai! Aku baru punya ide menarik.','Halo! Aku sedang mencari inspirasi.','Aku kepikiran hal unik hari ini.'],Santai:['Halo, sedang menikmati hari?','Hai! Santai dulu, yuk.','Hari ini lumayan damai, menurutmu?'],Disiplin:['Halo. Bagaimana kabarmu hari ini?','Hai! Semoga harimu berjalan teratur.','Halo, sudah menyelesaikan kegiatanmu?']};
- const guarded=G.crimeRecord.length>0||G.crimeHeat>=55;
- const cautious=guarded&&r.relation<65;
- const opening=guarded?(cautious?pick(['Aku ingin mengenalmu lebih jauh, tapi aku juga mendengar soal masa lalumu.','Aku masih sedikit berhati-hati. Bagaimana kabarmu sekarang?','Semoga kamu benar-benar sedang memperbaiki keadaan.']):pick(['Aku tahu perjalananmu tidak selalu mudah. Bagaimana keadaanmu sekarang?','Kudengar kamu sedang berusaha berubah. Semoga semuanya membaik.','Masa lalu bukan satu-satunya hal yang menentukan dirimu.'])):pick(intros[n.personality]||['Halo, senang bertemu denganmu.','Hai! Apa kabar?']);
- const choiceSets=guarded?[['Jelaskan bahwa kamu sedang berubah','Tanyakan kabarnya','Bicarakan kegiatan positif','Akui dampak masa lalu'],['Minta kesempatan membangun kepercayaan','Dengarkan pendapatnya','Ceritakan upaya pemulihan','Tunjukkan empati']]:[['Tanyakan kabarnya','Bicarakan minat dan hobi','Ceritakan pengalamanmu','Berikan dukungan'],['Tanyakan rencana akhir pekan','Bahas hal yang sedang disukai','Bagikan cerita lucu','Puji usaha yang ia lakukan'],['Tanyakan tentang pekerjaan/sekolah','Bahas musik atau film','Minta saran sederhana','Bicarakan cita-cita']];const choices=pick(choiceSets);
- G.dialogue={npcId:n.id,opening,choices};
+ const closeness=clamp(r.relation),guarded=G.crimeRecord.length>0||G.crimeHeat>=55;
+ const cautious=guarded&&closeness<65;
+ const intros={
+  Ramah:['Hai! Senang bisa ngobrol denganmu.','Wah, pas sekali kamu datang. Ada cerita baru?','Halo! Hari ini terasa menyenangkan, ya.'],
+  Pendiam:['Oh, halo. Ada yang ingin kamu bicarakan?','Hai… aku sedang menikmati suasana tenang.','Halo. Senang ada teman bicara.'],
+  Ambisius:['Halo! Aku sedang memikirkan rencana masa depanku.','Hai! Aku punya target baru yang ingin kucapai.','Kebetulan, aku lagi semangat mengejar sesuatu.'],
+  Kreatif:['Hai! Aku baru punya ide menarik.','Halo! Aku sedang mencari inspirasi.','Aku kepikiran hal unik hari ini.'],
+  Santai:['Halo, sedang menikmati hari?','Hai! Santai dulu, yuk.','Hari ini lumayan damai, menurutmu?'],
+  Disiplin:['Halo. Bagaimana kabarmu hari ini?','Hai! Semoga harimu berjalan teratur.','Halo, sudah menyelesaikan kegiatanmu?']
+ };
+ const opening=guarded
+  ?(cautious?pick(['Aku ingin mengenalmu lebih jauh, tapi aku juga mendengar soal masa lalumu.','Aku masih sedikit berhati-hati. Bagaimana kabarmu sekarang?','Semoga kamu benar-benar sedang memperbaiki keadaan.']):pick(['Aku tahu perjalananmu tidak selalu mudah. Bagaimana keadaanmu sekarang?','Kudengar kamu sedang berusaha berubah. Semoga semuanya membaik.','Masa lalu bukan satu-satunya hal yang menentukan dirimu.']))
+  :(closeness>=75?pick(['Senang bertemu lagi! Ada cerita apa hari ini?','Asyik, kita bisa ngobrol lagi. Bagaimana harimu?','Aku selalu punya waktu untuk berbincang dengan teman baik.']):pick(intros[n.personality]||['Halo, senang bertemu denganmu.','Hai! Apa kabar?']));
+ const normalSets=[
+  [['Tanyakan kabarnya','wellbeing'],['Bicarakan minat dan hobi','interests'],['Ceritakan pengalamanmu','story'],['Berikan dukungan','support']],
+  [['Tanyakan rencana akhir pekan','weekend'],['Bahas hal yang sedang disukai','favorites'],['Bagikan cerita lucu','humor'],['Puji usaha yang ia lakukan','praise']],
+  [['Tanyakan tentang pekerjaan atau sekolah','work'],['Bahas musik atau film','media'],['Minta saran sederhana','advice'],['Bicarakan cita-cita','dreams']]
+ ];
+ const guardedSets=[
+  [['Jelaskan bahwa kamu sedang berubah','change'],['Tanyakan kabarnya','wellbeing'],['Bicarakan kegiatan positif','recovery'],['Akui dampak masa lalu','responsibility']],
+  [['Minta kesempatan membangun kepercayaan','trust'],['Dengarkan pendapatnya','listen'],['Ceritakan upaya pemulihan','recovery'],['Tunjukkan empati','empathy']]
+ ];
+ const selected=pick(guarded?guardedSets:normalSets);
+ const choices=selected.map(x=>x[0]),topics=selected.map(x=>x[1]);
+ G.dialogue={npcId:n.id,opening,choices,topics,startedRelation:closeness};
  const body=document.getElementById('profileBody');
- body.innerHTML='<div class="avatar" style="width:58px;height:58px;font-size:27px;margin:12px 0">'+(n.gender==='Perempuan'?'👩':'👨')+'</div><h2 style="margin:3px 0">'+esc(n.name)+'</h2><p class="muted">'+esc(n.personality)+' • '+esc(n.role)+'</p><div class="event"><b>'+esc(n.name)+'</b><p>'+esc(G.dialogue.opening)+'</p></div><p class="tiny muted">Pilih responsmu. Percakapan ini menggunakan satu aktivitas tahun ini.</p>'+G.dialogue.choices.map((v,i)=>'<button class="choice" data-action="reply" data-choice="'+i+'">'+v+'</button>').join('');
+ body.innerHTML='<div class="avatar" style="width:58px;height:58px;font-size:27px;margin:12px 0">'+(n.gender==='Perempuan'?'👩':'👨')+'</div><h2 style="margin:3px 0">'+esc(n.name)+'</h2><p class="muted">'+esc(n.personality)+' • '+esc(n.role)+'</p><div class="event"><b>'+esc(n.name)+'</b><p>'+esc(G.dialogue.opening)+'</p></div><p class="tiny muted">Pilih topik yang ingin kamu bicarakan. Percakapan ini menggunakan satu aktivitas tahun ini.</p>'+G.dialogue.choices.map((v,i)=>'<button class="choice" data-action="reply" data-choice="'+i+'">'+esc(v)+'</button>').join('');
  document.getElementById('profile').style.display='flex';saveGame(true);
 }
 function replyConversation(i){
- if(!G.dialogue)return;const n=findNpc(G.dialogue.npcId);if(!n){G.dialogue=null;return}
- const r=addRelation(n,'Kenalan');const replies=[
-  ['Aku baik, terima kasih sudah bertanya.','Terima kasih, aku senang kamu peduli.','Aku sedang cukup sibuk, tapi baik.'],
-  ['Aku suka membicarakan hal yang kusukai!','Menarik, ternyata kita punya minat yang sama.','Aku akan cerita lebih banyak lain kali.'],
-  ['Wah, pengalamanmu menarik.','Terima kasih sudah berbagi cerita.','Aku jadi punya sudut pandang baru.'],
-  ['Terima kasih, dukunganmu berarti.','Aku akan berusaha lebih baik.','Senang ada orang yang menyemangati.']
- ];
- const guarded=G.crimeRecord.length>0||G.crimeHeat>=55;
- const recovering=G.rehabCount>0&&G.crimeHeat<45;
- const positive=(n.personality==='Ramah'&&i===0)||(n.personality==='Kreatif'&&i===1)||(n.personality==='Ambisius'&&i===2)||(n.personality==='Pendiam'&&i===3);
- const gain=guarded?(recovering&&(i===0||i===3)?rand(8,12):rand(1,5)):(positive?10:rand(4,8));
+ if(!G.dialogue)return;
+ const dialogue=G.dialogue,n=findNpc(dialogue.npcId);
+ if(!n){G.dialogue=null;return}
+ const r=addRelation(n,'Kenalan'),topic=dialogue.topics?.[i]||['wellbeing','interests','story','support'][i]||'wellbeing';
+ const guarded=G.crimeRecord.length>0||G.crimeHeat>=55,recovering=G.rehabCount>0&&G.crimeHeat<45;
+ const work=n.job||(n.student?'kegiatan sekolah':'kegiatan sehari-hari');
+ const responses={
+  wellbeing:['Aku cukup baik, terima kasih sudah bertanya.','Hari ini lumayan melelahkan, tapi semuanya masih terkendali.','Aku sedang menikmati hari yang tenang. Bagaimana denganmu?','Senang ada yang mau menanyakan kabarku.'],
+  interests:['Akhir-akhir ini aku suka mencoba hal-hal baru.','Aku senang mempelajari sesuatu yang belum pernah kucoba.','Aku punya beberapa hobi, tapi kadang sulit memilih yang paling kusukai.','Biasanya aku menikmati kegiatan yang sesuai dengan kepribadianku.'],
+  story:['Aku pernah mengalami hal serupa, jadi aku mengerti maksudmu.','Ceritamu menarik. Aku jadi teringat pengalaman sendiri.','Terima kasih sudah mau berbagi cerita denganku.','Aku suka mendengar pengalaman orang lain.'],
+  support:['Terima kasih, dukungan seperti itu berarti bagiku.','Kata-katamu membuatku lebih bersemangat.','Aku akan mengingat nasihat baik itu.','Senang rasanya tahu ada orang yang peduli.'],
+  weekend:['Aku ingin memakai waktu luang untuk beristirahat dan melakukan hal yang kusukai.','Mungkin aku akan mengunjungi tempat yang belum pernah kudatangi.','Belum ada rencana pasti. Kita lihat nanti.','Aku ingin menghabiskan waktu bersama teman atau keluarga.'],
+  favorites:['Aku biasanya memilih sesuatu yang membuat suasana hati jadi lebih baik.','Selera orang bisa berubah, tapi aku selalu suka mencoba hal baru.','Ada beberapa hal yang kusukai, tergantung suasana hati.','Menarik juga membahas kesukaan masing-masing.'],
+  humor:['Haha, aku tidak menyangka obrolan kita jadi selucu ini.','Kamu berhasil membuat suasana jadi lebih santai.','Aku suka humor ringan seperti itu.','Sepertinya aku butuh lebih banyak cerita lucu.'],
+  praise:['Terima kasih sudah memperhatikan usahaku.','Aku masih harus banyak belajar, tapi aku senang kamu menyadarinya.','Pujian seperti itu membuatku ingin terus berkembang.','Aku menghargai perhatianmu.'],
+  work:['Sekarang aku menjalani '+work+'. Ada hari yang sibuk, ada juga yang menyenangkan.','Pekerjaan dan kegiatan harianku mengajariku banyak hal.','Aku sedang berusaha melakukan '+work+' dengan lebih baik.','Kadang melelahkan, tetapi aku ingin terus berkembang.'],
+  media:['Aku suka mencari film atau musik yang cocok dengan suasana hati.','Akhir-akhir ini aku ingin mencoba tontonan atau musik baru.','Selera kita mungkin berbeda, tapi seru membahasnya.','Kadang satu lagu atau film bisa meninggalkan kesan lama.'],
+  advice:['Menurutku, lebih baik mempertimbangkan pilihan dengan tenang.','Aku juga masih belajar mengambil keputusan yang tepat.','Coba lihat masalahnya dari beberapa sudut pandang.','Terima kasih sudah meminta pendapatku.'],
+  dreams:['Aku ingin punya kehidupan yang lebih baik dan tetap melakukan hal yang kusukai.','Aku masih menyusun rencana untuk masa depan.','Aku ingin berkembang dan membuat orang-orang terdekat bangga.','Tujuanku mungkin berubah, tetapi aku ingin terus maju.'],
+  change:['Aku menghargai usahamu untuk berubah. Kepercayaan memang perlu waktu.','Aku ingin melihat perubahan itu lewat tindakan yang konsisten.','Setiap orang punya kesempatan untuk memperbaiki diri.','Aku harap kamu serius membangun kebiasaan yang lebih baik.'],
+  recovery:['Senang mendengar kamu mulai memilih kegiatan yang lebih positif.','Teruskan hal baik yang sedang kamu bangun.','Perubahan kecil yang konsisten juga berarti.','Aku harap proses pemulihanmu berjalan baik.'],
+  responsibility:['Mengakui dampak keputusan sendiri adalah langkah penting.','Aku menghargai kejujuranmu tentang hal itu.','Yang penting sekarang adalah bertanggung jawab dan tidak mengulanginya.','Aku butuh waktu, tetapi aku menghargai keterbukaanmu.'],
+  trust:['Kepercayaan tidak bisa dipaksa. Bangun perlahan melalui tindakan.','Aku bersedia memberi kesempatan, tetapi tetap perlu waktu.','Konsistensi akan lebih berarti daripada janji.','Terima kasih sudah memahami perasaanku.'],
+  listen:['Terima kasih sudah mau mendengarkan. Kadang itu saja sudah cukup.','Aku senang bisa menyampaikan pendapat tanpa dihakimi.','Ada banyak hal yang jarang kuceritakan kepada orang lain.','Rasanya lega ketika seseorang benar-benar mendengarkan.'],
+  empathy:['Terima kasih sudah mencoba memahami sudut pandangku.','Aku menghargai sikapmu yang mau mengerti.','Tidak semua hal mudah dijelaskan, jadi terima kasih sudah sabar.','Aku juga akan berusaha memahami keadaanmu.']
+ };
+ const personalityLines={
+  Ramah:['Aku senang bisa berbagi cerita dengan orang lain.','Obrolan seperti ini membuat hariku lebih menyenangkan.'],
+  Pendiam:['Aku memang tidak selalu banyak bicara, tapi aku nyaman mendengarkanmu.','Terima kasih sudah memberiku ruang untuk bercerita.'],
+  Ambisius:['Aku ingin menjadikan pengalaman sebagai pelajaran untuk masa depan.','Aku selalu mencoba mengambil sesuatu yang berguna dari setiap obrolan.'],
+  Kreatif:['Obrolan ini malah memberiku ide baru.','Aku jadi memikirkan beberapa kemungkinan menarik.'],
+  Santai:['Tidak perlu terburu-buru, menikmati obrolan juga menyenangkan.','Yang penting kita bisa berbicara dengan nyaman.'],
+  Disiplin:['Aku suka percakapan yang jujur dan saling menghargai.','Bagiku, hal kecil yang dilakukan konsisten juga penting.']
+ };
+ const affinities={
+  Ramah:['wellbeing','support','weekend','humor','empathy'],
+  Pendiam:['listen','media','empathy','favorites'],
+  Ambisius:['work','advice','dreams','change','responsibility'],
+  Kreatif:['interests','story','media','humor','favorites'],
+  Santai:['weekend','favorites','humor','wellbeing'],
+  Disiplin:['work','advice','wellbeing','responsibility','trust']
+ };
+ const positive=(affinities[n.personality]||[]).includes(topic);
+ const gain=guarded?(recovering&&['change','recovery','responsibility','empathy','trust'].includes(topic)?rand(8,12):rand(1,5)):(positive?rand(8,11):rand(4,8));
  r.relation=clamp(r.relation+gain);n.relation=r.relation;n.happiness=clamp(n.happiness+rand(1,3));
  G.happiness=clamp(G.happiness+2);G.stress=clamp(G.stress-2);
- const response=pick(replies[i]||replies[0]);addLog('Mengobrol dengan '+n.name+'. '+n.name+': "'+response+'"');
+ let response=pick(responses[topic]||responses.wellbeing);
+ if(r.relation>=70||positive)response+=' '+pick(personalityLines[n.personality]||personalityLines.Ramah);
+ addLog('Mengobrol dengan '+n.name+' tentang '+(dialogue.choices[i]||'kehidupan sehari-hari').toLowerCase()+'. '+n.name+': "'+response+'"');
  const body=document.getElementById('profileBody');
- body.innerHTML='<div class="avatar" style="width:58px;height:58px;font-size:27px;margin:12px 0">'+(n.gender==='Perempuan'?'👩':'👨')+'</div><h2>'+esc(n.name)+'</h2><div class="event"><b>'+esc(G.name)+'</b><p>'+esc(G.dialogue.choices[i])+'</p><b>'+esc(n.name)+'</b><p>'+esc(response)+'</p></div><div class="notice">Kedekatan sekarang: '+r.relation+'/100</div><button class="btn" data-action="closeProfile">Selesai</button>';
+ body.innerHTML='<div class="avatar" style="width:58px;height:58px;font-size:27px;margin:12px 0">'+(n.gender==='Perempuan'?'👩':'👨')+'</div><h2>'+esc(n.name)+'</h2><div class="event"><b>'+esc(G.name)+'</b><p>'+esc(dialogue.choices[i]||'Mengobrol')+'</p><b>'+esc(n.name)+'</b><p>'+esc(response)+'</p></div><div class="notice">Kedekatan sekarang: '+r.relation+'/100</div><button class="btn" data-action="closeProfile">Selesai</button>';
  G.dialogue=null;saveGame(true);render();
 }
 function doActivity(kind,target){
