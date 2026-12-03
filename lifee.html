@@ -20,7 +20,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px;pa
 .empty{text-align:center;padding:24px;color:var(--muted)}.barline{height:1px;background:var(--line);margin:12px 0}.label{font-size:12px;color:var(--muted);display:block;margin:0 0 5px}.field{width:100%;background:#111724;border:1px solid #3a465e;color:var(--text);border-radius:11px;padding:12px;outline:none}.field:focus{border-color:#9286ff}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.wide{grid-column:1/-1}.notice{background:#20283a;border:1px solid #36435a;border-radius:12px;padding:11px;color:#c5d0e4;font-size:13px}.overlay{position:fixed;inset:0;background:#080a12eF;z-index:5;display:none;align-items:center;justify-content:center;padding:16px;overflow:auto}.setup{max-width:490px;width:100%;max-height:95vh;overflow:auto;background:#171d2b;border:1px solid #514a7f;border-radius:21px;padding:19px;box-shadow:0 20px 80px #0009}.setup h1{font-size:26px;margin:4px 0}.setup p{color:var(--muted);margin:5px 0 15px}
 footer{text-align:center;color:#69758a;font-size:11px;padding:17px 4px 4px}
 @media(max-width:560px){.wrap{padding:8px 10px 30px}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.hero h1{font-size:22px}.grid{grid-template-columns:1fr}.formgrid{grid-template-columns:1fr}.wide{grid-column:auto}.card{padding:13px}.brand{font-size:20px}.nav{position:sticky;top:0;z-index:4;background:#10131deF;padding:8px 0;scroll-snap-type:x mandatory}.nav button{scroll-snap-align:start;min-height:42px}.person{align-items:flex-start;flex-wrap:wrap}.person .info{flex-basis:calc(100% - 58px)}.person .btn{flex:1;min-width:72px;padding:9px 7px;font-size:12px}.row .btn{flex:1;min-width:130px}.stat .n{font-size:16px}.section-title{font-size:15px}.setup{padding:15px}.wrap{padding-bottom:26px}}
-</style>
+.lifee-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:10px}.lifee-stat-grid .stat{min-width:0;overflow-wrap:anywhere}.lifee-stat-grid .stat .n{line-height:1.35}@media(min-width:720px){.lifee-stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:380px){.lifee-stat-grid{gap:6px}.lifee-stat-grid .stat{padding:9px}.lifee-stat-grid .stat .n{font-size:14px!important}}</style>
 </head>
 <body>
 <div class="wrap">
@@ -36,7 +36,7 @@ footer{text-align:center;color:#69758a;font-size:11px;padding:17px 4px 4px}
  </div>
  <div class="stats" id="stats"></div>
  <nav class="nav" id="nav">
-  <button class="active" data-tab="home">🏠 Hidup</button><button data-tab="activity">✨ Aktivitas</button><button data-tab="school">📚 Pendidikan</button><button data-tab="career">💼 Karier</button><button data-tab="people">👥 Hubungan</button><button data-tab="crime">🕶️ Dunia kriminal</button><button data-tab="economy">💰 Keuangan</button><button data-tab="world">🌍 Dunia</button><button data-tab="city">🏙️ Kota</button><button data-tab="history">📖 Riwayat</button>
+  <button class="active" data-tab="home">🏠 Hidup</button><button data-tab="activity">✨ Aktivitas</button><button data-tab="school">📚 Pendidikan</button><button data-tab="career">💼 Karier</button><button data-tab="people">👥 Hubungan</button><button data-tab="crime">🕶️ Dunia kriminal</button><button data-tab="economy">💰 Keuangan</button><button data-tab="world">🌍 Dunia</button><button data-tab="city">🏙️ Kota</button><button data-tab="history">📖 Riwayat</button><button data-tab="stats">📊 Statistik</button>
  </nav>
  <section id="view"></section>
 </main>
@@ -669,7 +669,7 @@ function render(){
  const data=[['Kesehatan',G.health,'💚'],['Kebahagiaan',G.happiness,'😊'],['Kecerdasan',G.intelligence,'🧠'],['Penampilan',G.appearance,'✨'],['Percaya diri',G.confidence,'💪'],['Energi',G.energy,'⚡'],['Ketenangan',100-G.stress,'🫧'],['Reputasi',G.reputation,'⭐']];
  document.getElementById('stats').innerHTML=data.map(x=>'<div class="stat"><div class="l">'+x[2]+' '+x[0]+'</div><div class="n">'+x[1]+'</div><div class="meter"><i style="width:'+x[1]+'%"></i></div></div>').join('');
  document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
- const views={home:homeHTML,activity:activityHTML,school:schoolHTML,career:careerHTML,crime:crimeHTML,people:peopleHTML,economy:economyHTML,world:worldHTML,city:cityHTML,history:historyHTML};
+ const views={home:homeHTML,activity:activityHTML,school:schoolHTML,career:careerHTML,crime:crimeHTML,people:peopleHTML,economy:economyHTML,world:worldHTML,city:cityHTML,history:historyHTML,stats:lifeStatsHTML};
  document.getElementById('view').innerHTML=(views[tab]||homeHTML)();saveGame(true);
 }
 
@@ -1449,14 +1449,149 @@ simulateWorld=function(){
   }
  }
 };
-const __lifeeBaseActivityHTML=activityHTML;
-activityHTML=function(){
- let html=__lifeeBaseActivityHTML();
- if(G.job)html=html.replace('</div></div>', '<div class="item flex"><div><b>📘 Pelatihan karier</b><div class="tiny muted">Meningkatkan performa dan keterampilan kerja.</div></div><button class="btn secondary" data-action="activity" data-kind="careerTraining" '+(G.actionUsed||G.pendingEvent?'disabled':'')+'>Latihan</button></div></div></div>');
- return html;
-};
-lifeeEnsureCareer();
+
 /* END LIFE EXPANSION STAGE 2 */
+
+
+/* LIFE EXPANSION STAGE 3 — lifetime statistics, mobile overview and save recovery */
+function lifeeEnsureStats(){
+ if(!G)return;
+ const lineageYears=(G.lineage||[]).reduce((sum,item)=>sum+(Number(item.age)||0),0);
+ const oldSocial=(G.relationships||[]).reduce((sum,item)=>sum+(Number(item.interactions)||0),0);
+ const initial={
+  yearsLived:lineageYears+(Number(G.age)||0),totalActivities:0,totalSocialInteractions:oldSocial,
+  jobsStarted:(G.careerHistory||[]).filter(x=>x.type==='Mulai bekerja').length,
+  promotions:Number(G.promotionCount)||0,visits:Number(G.visitCount)||0,
+  marriages:G.married?1:0,childrenBorn:(G.lineage||[]).reduce((sum,item)=>sum+(Number(item.childrenCount)||0),0)+(G.children||[]).length,
+  generations:Number(G.generation)||1,workIncome:0,bestSalary:Math.max(0,Number(G.job?.salary)||0),
+  peakWealth:Math.max(0,(G.money||0)+(G.bank||0)+(G.investments||0)+(G.familyWealth||0)-(G.loan||0)),
+  longestCareer:Number(G.careerYears)||0
+ };
+ G.lifetimeStats={...initial,...(G.lifetimeStats||{})};
+ G.lifetimeStats.generations=Math.max(G.lifetimeStats.generations||1,G.generation||1);
+ G.lifetimeStats.visits=Math.max(G.lifetimeStats.visits||0,G.visitCount||0);
+ G.lifetimeStats.totalActivities=Math.max(0,Number(G.lifetimeStats.totalActivities)||0);
+ G.lifetimeStats.totalSocialInteractions=Math.max(0,Number(G.lifetimeStats.totalSocialInteractions)||0);
+ G.lifetimeStats.workIncome=Math.max(0,Number(G.lifetimeStats.workIncome)||0);
+ G.lifetimeStats.bestSalary=Math.max(0,Number(G.lifetimeStats.bestSalary)||0);
+ G.lifetimeStats.peakWealth=Math.max(0,Number(G.lifetimeStats.peakWealth)||0);
+}
+const __lifeeStatsEnsure=ensureWorldSystems;
+ensureWorldSystems=function(){__lifeeStatsEnsure();lifeeEnsureStats()};
+const __lifeeBaseUseAction=useAction;
+useAction=function(label){
+ const ok=__lifeeBaseUseAction(label);
+ if(ok&&G){lifeeEnsureStats();G.lifetimeStats.totalActivities++;G.lifetimeStats.lastActivity=label}
+ return ok;
+};
+const __lifeeBaseRemember=rememberRelationship;
+rememberRelationship=function(n,r,description,delta){
+ __lifeeBaseRemember(n,r,description,delta);
+ if(G&&r){lifeeEnsureStats();G.lifetimeStats.totalSocialInteractions++}
+};
+const __lifeeBaseVisit=visitLocation;
+visitLocation=function(locationId){
+ const before=G?.visitCount||0;__lifeeBaseVisit(locationId);
+ if(G&&(G.visitCount||0)>before){lifeeEnsureStats();G.lifetimeStats.visits=G.visitCount}
+};
+const __lifeeBaseMarriage=proposeMarriage;
+proposeMarriage=function(){
+ const before=!!G?.married;__lifeeBaseMarriage();
+ if(G&&!before&&G.married){lifeeEnsureStats();G.lifetimeStats.marriages++}
+};
+const __lifeeBaseAddChild=addChild;
+addChild=function(){
+ const before=G?.children?.length||0;__lifeeBaseAddChild();
+ if(G&&(G.children?.length||0)>before){lifeeEnsureStats();G.lifetimeStats.childrenBorn++}
+};
+const __lifeeBaseApplyJobStats=applyJob;
+applyJob=function(jobId){
+ const before=G?.job?.id||null;__lifeeBaseApplyJobStats(jobId);
+ if(G?.job&&G.job.id!==before){lifeeEnsureStats();G.lifetimeStats.jobsStarted++}
+};
+const __lifeeBasePromotionStats=promotionCheck;
+promotionCheck=function(){
+ const before=G?.job?.rank||0;__lifeeBasePromotionStats();
+ if(G?.job&&(G.job.rank||1)>before){lifeeEnsureStats();G.lifetimeStats.promotions++}
+};
+const __lifeeBaseNextGenStats=nextGeneration;
+nextGeneration=function(npcId){
+ const before=G?.generation||1;__lifeeBaseNextGenStats(npcId);
+ if(G&&(G.generation||1)>before){lifeeEnsureStats();G.lifetimeStats.generations=G.generation;G.lifetimeStats.childrenBorn+=0}
+};
+const __lifeeBaseAgeStats=ageUp;
+ageUp=function(){
+ const before=G?{age:G.age,salary:G.job?.salary||G.pension||0,wealth:(G.money||0)+(G.bank||0)+(G.investments||0)+(G.familyWealth||0)-(G.loan||0),career:G.careerYears||0}:null;
+ __lifeeBaseAgeStats();
+ if(G&&before&&G.age>before.age){
+  lifeeEnsureStats();const st=G.lifetimeStats;
+  st.yearsLived++;st.workIncome+=Math.max(0,before.salary||0);st.bestSalary=Math.max(st.bestSalary,before.salary||0);
+  st.longestCareer=Math.max(st.longestCareer,before.career||0,G.careerYears||0);
+  const wealth=(G.money||0)+(G.bank||0)+(G.investments||0)+(G.familyWealth||0)+(G.properties||[]).reduce((sum,p)=>sum+(p.value||0),0)-(G.loan||0);
+  st.peakWealth=Math.max(st.peakWealth,wealth);
+  if(G.deathRecord)st.lastLifeAge=G.deathRecord.age;
+  saveGame(true);render();
+ }
+};
+const __lifeeBaseAchievements=checkAchievements;
+checkAchievements=function(){
+ __lifeeBaseAchievements();
+ if(!G)return;
+ lifeeEnsureStats();
+ const st=G.lifetimeStats;
+ const achievements=[
+  ['Tiga generasi',G.generation>=3],
+  ['Empat generasi',G.generation>=4],
+  ['Pengalaman luas',st.totalActivities>=20],
+  ['Warga aktif',st.visits>=15],
+  ['Jaringan sosial',st.totalSocialInteractions>=30],
+  ['Karier berkembang',st.promotions>=2],
+  ['Penghasilan besar',st.workIncome>=500000000],
+  ['Pensiun nyaman',!!G.retiredJob&&(G.pension||0)>=60000000],
+  ['Silsilah keluarga',G.lineage.length>=2]
+ ];
+ for(const item of achievements)if(item[1]&&!G.achievements.includes(item[0])){G.achievements.push(item[0]);addLog('Pencapaian terbuka: '+item[0]+'.')}
+};
+function lifeStatsHTML(){
+ lifeeEnsureStats();const st=G.lifetimeStats;
+ const assets=(G.money||0)+(G.bank||0)+(G.investments||0)+(G.familyWealth||0)+(G.properties||[]).reduce((sum,p)=>sum+(p.value||0),0)-(G.loan||0);
+ const cards=[
+  ['Usia generasi ini',G.age+' tahun'],['Total usia keluarga',st.yearsLived+' tahun'],
+  ['Jumlah generasi',G.generation],['Pekerjaan dimulai',st.jobsStarted],
+  ['Promosi',st.promotions],['Pendapatan gaji',fmt(st.workIncome)],
+  ['Gaji tahunan tertinggi',fmt(st.bestSalary)],['Kekayaan saat ini',fmt(assets)],
+  ['Rekor kekayaan',fmt(Math.max(assets,st.peakWealth))],['Aktivitas dilakukan',st.totalActivities],
+  ['Interaksi sosial',st.totalSocialInteractions],['Kunjungan kota',st.visits],
+  ['Pernikahan',st.marriages],['Anak generasi ini',G.children.length]
+ ];
+ let html='<div class="card"><div class="flex"><h2 class="section-title">Statistik seumur hidup</h2><span class="pill purple">Keluarga Koi</span></div><p class="tiny muted">Rekap gabungan keluarga lintas generasi dan kondisi karakter yang sedang dimainkan.</p><div class="lifee-stat-grid">';
+ html+=cards.map(c=>'<div class="stat"><div class="l">'+esc(c[0])+'</div><div class="n" style="font-size:16px">'+esc(c[1])+'</div></div>').join('');
+ html+='</div></div><div class="card"><h2 class="section-title">Pencapaian</h2><div class="row">';
+ html+=(G.achievements||[]).length?G.achievements.map(a=>'<span class="pill green">🏅 '+esc(a)+'</span>').join(''):'<div class="empty">Belum ada pencapaian. Jalani kehidupan untuk membukanya.</div>';
+ html+='</div></div><div class="card"><h2 class="section-title">Perjalanan karier</h2>';
+ html+=(G.careerHistory||[]).length?G.careerHistory.map(h=>'<div class="item"><b>'+esc(h.type)+' • '+esc(h.job)+'</b><div class="tiny muted">Usia '+h.age+' • '+fmt(h.salary)+'/tahun</div></div>').join(''):'<div class="empty">Belum ada catatan karier untuk generasi ini.</div>';
+ html+='</div><div class="card"><h2 class="section-title">Riwayat generasi</h2>';
+ html+=(G.lineage||[]).slice().reverse().map(a=>'<div class="item"><b>Generasi '+a.generation+' • '+esc(a.name)+'</b><div class="tiny muted">Usia '+a.age+' • '+esc(a.job||'Tidak bekerja')+' • '+a.childrenCount+' anak • '+esc(a.deathCause||'Selesai')+'</div></div>').join('')||'<div class="empty">Riwayat generasi akan tercatat ketika penerus keluarga melanjutkan kehidupan.</div>';
+ html+='</div>';return html;
+}
+const __lifeeBaseSave=saveGame;
+saveGame=function(silent){
+ if(G){lifeeEnsureStats();G.version=3;G.lastSavedAt=new Date().toISOString()}
+ __lifeeBaseSave(silent);
+ try{const raw=localStorage.getItem(SAVE_KEY);if(raw)localStorage.setItem('lifee_backup_v3',raw)}catch(e){}
+};
+loadSaved=function(){
+ const keys=[SAVE_KEY,'lifee_backup_v3','lifee_save_v1'];
+ for(const key of keys){
+  try{
+   const raw=localStorage.getItem(key);if(!raw)continue;
+   const parsed=migrateSave(JSON.parse(raw));if(!parsed)continue;
+   G=parsed;ensureWorldSystems();saveGame(true);return true;
+  }catch(e){}
+ }
+ return false;
+};
+/* END LIFE EXPANSION STAGE 3 */
 
 document.addEventListener('click',e=>{
  const tabBtn=e.target.closest('[data-tab]');if(tabBtn){tab=tabBtn.dataset.tab;render();return}
