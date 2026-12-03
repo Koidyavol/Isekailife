@@ -116,7 +116,7 @@ function assert(condition, message) {
       const partner = findNpc(data.partnerId);
       const childId = parent.children[parent.children.length - 1];
       const child = findNpc(childId);
-      return {
+      const result = {
         worldCount: G.world.length,
         parentLinked: parent.children.length > 0 && child && child.parents.includes(parent.id),
         partnerLinked: partner.children.includes(childId) && child && child.parents.includes(partner.id)
