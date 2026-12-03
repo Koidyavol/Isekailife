@@ -407,7 +407,7 @@ function chooseEvent(i){
  if(!G||!G.pendingEvent)return;const c=G.pendingEvent.choices[i];if(!c)return;const e=c.effect||{};
  Object.entries(e.stats||{}).forEach(([k,v])=>{if(k in G)G[k]=clamp(G[k]+v)});
  if(e.money)G.money+=e.money;if(e.parent)G.parents.forEach(p=>{if(p.alive!==false)p.relation=clamp(p.relation+e.parent)});
- if(e.friend&&G.relationships.length){const r=pick(G.relationships);r.relation=clamp(r.relation+e.friend)}
+ if(e.friend&&G.relationships.length){const r=pick(G.relationships),n=findNpc(r.id);r.relation=clamp(r.relation+e.friend);if(n){n.relation=r.relation;rememberRelationship(n,r,'Bertemu dalam kejadian: '+G.pendingEvent.title,e.friend)}}
  if(e.schoolScore)G.schoolScore=clamp(G.schoolScore+e.schoolScore);
  if(e.performance)G.workPerformance=clamp(G.workPerformance+e.performance);
  if(e.coworker)G.reputation=clamp(G.reputation+1);
@@ -585,7 +585,7 @@ function visitLocation(locationId){
  if(!useAction('Mengunjungi '+location.name))return;
  G.locationId=locationId;G.visitCount=(G.visitCount||0)+1;const visitors=G.world.filter(n=>n.alive&&n.locationId===locationId&&n.age>=6);
  const n=visitors.length?pick(visitors):null;
- if(n){const r=addRelation(n,'Kenalan');r.relation=clamp(r.relation+rand(2,5));addLog('Kamu mengunjungi '+location.name+' dan berpapasan dengan '+n.name+'.')}
+ if(n){const r=addRelation(n,'Kenalan'),gain=rand(2,5);r.relation=clamp(r.relation+gain);rememberRelationship(n,r,'Berpapasan saat mengunjungi '+location.name,gain);addLog('Kamu mengunjungi '+location.name+' dan berpapasan dengan '+n.name+'.')}
  else addLog('Kamu mengunjungi '+location.name+'.');
  G.happiness=clamp(G.happiness+2);render();
 }
@@ -613,7 +613,7 @@ function startDating(npcId){
 }
 function proposeMarriage(){
  const p=findNpc(G.partnerId);if(!p||G.age<18||relationValue(p)<65||G.married){notify('Hubungan kalian belum siap untuk menikah.');return}
- if(!useAction('Melamar menikah'))return;G.married=true;p.partnerId='player';p.maritalStatus='Menikah';addRelation(p,'Pasangan hidup');addLog('Kamu dan '+p.name+' memutuskan menikah.');render();
+ if(!useAction('Melamar menikah'))return;G.married=true;p.partnerId='player';p.maritalStatus='Menikah';const r=addRelation(p,'Pasangan hidup');r.type='Pasangan hidup';rememberRelationship(p,r,'Menikah dan membangun keluarga bersama',0);addLog('Kamu dan '+p.name+' memutuskan menikah.');render();
 }
 function addChild(){
  const p=findNpc(G.partnerId);if(!G.married||!p||G.age<23||G.children.length>=5){notify('Syarat membangun keluarga belum terpenuhi.');return}
@@ -699,7 +699,7 @@ function simulateFamily(){
 }
 function upgradeNpc(n){
  n.alive=n.alive!==false;n.health=clamp(n.health??75);n.happiness=clamp(n.happiness??65);n.intelligence=clamp(n.intelligence??55);
- n.personality=n.personality||pick(['Ramah','Pendiam','Ambisius','Kreatif','Santai','Disiplin']);n.socialLinks=Array.isArray(n.socialLinks)?n.socialLinks:[];n.stress=clamp(n.stress??28);
+ n.personality=n.personality||pick(['Ramah','Pendiam','Ambisius','Kreatif','Santai','Disiplin']);n.interests=Array.isArray(n.interests)?n.interests:npcInterests(n.personality).sort(()=>Math.random()-.5).slice(0,2);n.socialLinks=Array.isArray(n.socialLinks)?n.socialLinks:[];n.stress=clamp(n.stress??28);
  n.parents=n.parents||[];n.children=n.children||[];n.relationships=n.relationships||[];
  n.partnerYears=n.partnerYears||0;n.maritalStatus=n.maritalStatus||(n.partnerId?'Berpasangan':'Lajang');
  n.careerYears=n.careerYears||0;n.careerLevel=n.careerLevel||1;n.performance=clamp(n.performance??55);
@@ -776,9 +776,13 @@ function simulateNpcSocialAnnual(){
   if(!pool.length)continue;
   const other=pick(pool),link=npcSocialLink(n,other);
   if(!link)continue;
-  const bonus=n.personality==='Pendiam'?rand(2,5):n.personality==='Ramah'?rand(2,4):rand(1,4);
+  const before=link.closeness,compatibility=n.personality===other.personality?2:((n.personality==='Ambisius'&&other.personality==='Disiplin')||(n.personality==='Disiplin'&&other.personality==='Ambisius')?2:0);
+  const bonus=(n.personality==='Pendiam'?rand(2,5):n.personality==='Ramah'?rand(2,4):rand(1,4))+compatibility;
   link.closeness=clamp(link.closeness+bonus);
-  const mirror=other.socialLinks.find(x=>x.id===n.id);if(mirror)mirror.closeness=link.closeness;
+  link.history=Array.isArray(link.history)?link.history:[];link.history.push({age:G.age,text:'Bertemu dan menghabiskan waktu bersama '+other.name,change:bonus});while(link.history.length>5)link.history.shift();
+  const mirror=other.socialLinks.find(x=>x.id===n.id);if(mirror){mirror.closeness=link.closeness;mirror.lastInteractionAge=G.age;mirror.interactions=link.interactions;mirror.history=link.history.slice()}
+  if(before<42&&link.closeness>=42)addLog(n.name+' dan '+other.name+' mulai berteman melalui kegiatan di '+((LIFE_LOCATIONS.find(l=>l.id===n.locationId)||{}).name||'lingkungan kota')+'.');
+  else if(before<70&&link.closeness>=70)addLog(n.name+' dan '+other.name+' kini menjadi teman dekat.');
  }
  // Keep records compact and remove the weakest ties if the network grows too large.
  active.forEach(n=>{
@@ -834,7 +838,30 @@ function respondSocialInvite(npcId,choice){
 function npcSocialLinksHTML(n){
  const links=(Array.isArray(n.socialLinks)?n.socialLinks:[]).map(link=>({link,other:findNpc(link.id)})).filter(x=>x.other&&x.other.alive).sort((a,b)=>(b.link.closeness||0)-(a.link.closeness||0)).slice(0,5);
  if(!links.length)return '<div class="notice" style="margin:12px 0"><b>Lingkar pertemanan NPC</b><p class="tiny muted">Warga ini belum memiliki teman dekat yang tercatat.</p></div>';
- return '<div class="card" style="padding:12px;margin:12px 0"><b class="tiny">LINGKAR PERTEMANAN NPC</b>'+links.map(x=>'<div class="person"><div class="avatar">'+(x.other.gender==='Perempuan'?'👩':'👨')+'</div><div class="info"><b>'+esc(x.other.name)+'</b><small>'+esc(npcSocialStageName(x.link.closeness))+' • Kedekatan '+clamp(x.link.closeness)+'/100</small><div class="meter"><i style="width:'+clamp(x.link.closeness)+'%"></i></div></div></div>').join('')+'</div>';
+ return '<div class="card" style="padding:12px;margin:12px 0"><b class="tiny">LINGKAR PERTEMANAN NPC</b>'+links.map(x=>'<div class="person"><div class="avatar">'+(x.other.gender==='Perempuan'?'👩':'👨')+'</div><div class="info"><b>'+esc(x.other.name)+'</b><small>'+esc(npcSocialStageName(x.link.closeness))+' • Kedekatan '+clamp(x.link.closeness)+'/100 • '+(Number(x.link.interactions)||0)+' pertemuan</small><div class="meter"><i style="width:'+clamp(x.link.closeness)+'%"></i></div><div class="tiny muted">Terakhir bertemu: '+(Math.max(0,G.age-(x.link.lastInteractionAge||G.age))===0?'tahun ini':Math.max(0,G.age-(x.link.lastInteractionAge||G.age))+' tahun lalu')+'</div></div></div>').join('')+'</div>';
+}
+function npcInterests(personality){
+ const interests={
+  Ramah:['Kegiatan komunitas','Kuliner','Bertemu teman','Acara kota'],
+  Pendiam:['Membaca','Musik','Jalan santai','Menulis'],
+  Ambisius:['Pengembangan karier','Belajar keterampilan','Target pribadi','Bisnis'],
+  Kreatif:['Seni','Musik','Fotografi','Ide dan kerajinan'],
+  Santai:['Wisata','Kuliner','Film','Bersantai'],
+  Disiplin:['Olahraga','Membaca','Perencanaan','Pengembangan diri']
+ };
+ return (interests[personality]||interests.Ramah).slice();
+}
+function npcPersonalityDetailsHTML(n){
+ const details={
+  Ramah:'Mudah memulai percakapan, menikmati kegiatan kelompok, dan cenderung menjaga hubungan sosial.',
+  Pendiam:'Lebih nyaman dengan lingkar kecil, butuh waktu untuk akrab, tetapi bisa membangun hubungan yang kuat.',
+  Ambisius:'Berorientasi pada target, menyukai tantangan, dan berusaha mengembangkan pendidikan atau karier.',
+  Kreatif:'Suka mencoba ide baru, mencari inspirasi, dan belajar melalui pengalaman yang berbeda.',
+  Santai:'Menyukai ritme hidup yang seimbang, kegiatan ringan, serta suasana yang tidak terburu-buru.',
+  Disiplin:'Teratur, menghargai konsistensi, dan cenderung menjaga rutinitas serta tanggung jawab.'
+ };
+ const interests=Array.isArray(n.interests)?n.interests:[];
+ return '<div class="card" style="padding:12px;margin:12px 0"><b class="tiny">KARAKTER DAN MINAT</b><p class="tiny" style="margin:8px 0">'+esc(details[n.personality]||details.Ramah)+'</p><div class="tiny muted">Minat: '+(interests.length?interests.map(esc).join(' • '):'Belum diketahui')+'</div><div class="tiny muted" style="margin-top:5px">Gaya bersosialisasi: '+esc(n.personality)+'</div></div>';
 }
 function applyNpcPersonalityAnnual(n){
  n.stress=clamp(n.stress??28);
@@ -911,7 +938,7 @@ function openProfile(npcId){
   ['Performa',n.performance??55,'⭐'],
   ['Kedekatan',r?r.relation:(n.relation||0),'🤝']
  ];
- body.innerHTML='<div class="avatar" style="width:60px;height:60px;font-size:28px;margin:12px 0">'+(n.gender==='Perempuan'?'👩':'👨')+'</div><h2 style="margin:4px 0">'+esc(n.name)+'</h2><p class="muted">'+esc(n.role)+' • '+esc(n.personality)+'</p><div class="grid"><div class="stat"><div class="l">Usia</div><div class="n">'+n.age+'</div></div><div class="stat"><div class="l">Pendidikan</div><div class="n">'+(n.education||0)+'</div></div><div class="stat"><div class="l">Pendapatan/tahun</div><div class="n" style="font-size:14px">'+fmt(n.salary||0)+'</div></div><div class="stat"><div class="l">Kekayaan</div><div class="n" style="font-size:14px">'+fmt(n.wealth||0)+'</div></div></div><div class="card" style="padding:12px;margin:12px 0"><b class="tiny">STATISTIK WARGA</b>'+statRows.map(x=>'<div style="margin:9px 0"><div class="flex tiny"><span>'+x[2]+' '+x[0]+'</span><b>'+clamp(x[1])+'/100</b></div><div class="meter"><i style="width:'+clamp(x[1])+'%"></i></div></div>').join('')+'</div>'+relationshipDetailsHTML(n,r)+npcSocialLinksHTML(n)+'<div class="notice" style="margin:12px 0">Pekerjaan: '+esc(n.job||n.role)+'<br>Pendapatan: '+fmt(n.salary||0)+'/tahun<br>Lokasi rutin: '+esc((LIFE_LOCATIONS.find(l=>l.id===n.locationId)||{}).name||'Rumah')+'<br>Rutinitas: '+esc(n.routine||'Kegiatan harian')+'<br>Status: '+esc(n.maritalStatus||'Tidak diketahui')+'</div>'+(parents.length?'<p class="tiny muted">Orang tua: '+parents.map(esc).join(', ')+'</p>':'')+(partner?'<p class="tiny muted">Pasangan: '+esc(partner.name)+'</p>':'')+(children.length?'<p class="tiny muted">Anak: '+children.map(c=>esc(c.name)).join(', ')+'</p>':'')+'<button class="btn secondary" data-action="closeProfile">Tutup profil</button>';
+ body.innerHTML='<div class="avatar" style="width:60px;height:60px;font-size:28px;margin:12px 0">'+(n.gender==='Perempuan'?'👩':'👨')+'</div><h2 style="margin:4px 0">'+esc(n.name)+'</h2><p class="muted">'+esc(n.role)+' • '+esc(n.personality)+'</p><div class="grid"><div class="stat"><div class="l">Usia</div><div class="n">'+n.age+'</div></div><div class="stat"><div class="l">Pendidikan</div><div class="n">'+(n.education||0)+'</div></div><div class="stat"><div class="l">Pendapatan/tahun</div><div class="n" style="font-size:14px">'+fmt(n.salary||0)+'</div></div><div class="stat"><div class="l">Kekayaan</div><div class="n" style="font-size:14px">'+fmt(n.wealth||0)+'</div></div></div><div class="card" style="padding:12px;margin:12px 0"><b class="tiny">STATISTIK WARGA</b>'+statRows.map(x=>'<div style="margin:9px 0"><div class="flex tiny"><span>'+x[2]+' '+x[0]+'</span><b>'+clamp(x[1])+'/100</b></div><div class="meter"><i style="width:'+clamp(x[1])+'%"></i></div></div>').join('')+'</div>'+relationshipDetailsHTML(n,r)+npcPersonalityDetailsHTML(n)+npcSocialLinksHTML(n)+'<div class="notice" style="margin:12px 0">Pekerjaan: '+esc(n.job||n.role)+'<br>Pendapatan: '+fmt(n.salary||0)+'/tahun<br>Lokasi rutin: '+esc((LIFE_LOCATIONS.find(l=>l.id===n.locationId)||{}).name||'Rumah')+'<br>Rutinitas: '+esc(n.routine||'Kegiatan harian')+'<br>Status: '+esc(n.maritalStatus||'Tidak diketahui')+'</div>'+(parents.length?'<p class="tiny muted">Orang tua: '+parents.map(esc).join(', ')+'</p>':'')+(partner?'<p class="tiny muted">Pasangan: '+esc(partner.name)+'</p>':'')+(children.length?'<p class="tiny muted">Anak: '+children.map(c=>esc(c.name)).join(', ')+'</p>':'')+'<button class="btn secondary" data-action="closeProfile">Tutup profil</button>';
  document.getElementById('profile').style.display='flex';
 }
 
@@ -1108,8 +1135,8 @@ function meetCrimeOrganization(){
  const org=G.crimeOrganization,members=org?(org.memberIds||[]).map(findNpc).filter(n=>n&&n.alive):[];
  if(!G.crimeNetwork||!org||!org.active||!members.length){notify('Belum ada anggota organisasi yang bisa ditemui.');return}
  if(!useAction('Bertemu anggota organisasi'))return;
- const n=pick(members),r=addRelation(n,'Kenalan organisasi');
- r.relation=clamp(r.relation+rand(5,9));n.relation=r.relation;n.crimeTrust=clamp((n.crimeTrust||50)+rand(3,6));org.cohesion=clamp(org.cohesion+rand(3,6));
+ const n=pick(members),r=addRelation(n,'Kenalan organisasi'),gain=rand(5,9);
+ r.relation=clamp(r.relation+gain);n.relation=r.relation;rememberRelationship(n,r,'Bertemu dalam kegiatan organisasi',gain);n.crimeTrust=clamp((n.crimeTrust||50)+rand(3,6));org.cohesion=clamp(org.cohesion+rand(3,6));
  G.happiness=clamp(G.happiness+2);addLog('Kamu menghabiskan waktu bersama '+n.name+'. Hubungan sosial dalam organisasi menguat.');
  render();
 }
