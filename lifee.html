@@ -1385,7 +1385,7 @@ const __lifeeBaseAgeAfterCareer=ageUp;
 ageUp=function(){
  const oldAge=G?.age,wasRetired=!!(G?.retiredJob&&!G?.job),pension=G?.pension||0;
  __lifeeBaseAgeAfterCareer();
- if(G&&oldAge!==G.age&&wasRetired&&pension>0){
+ if(G&&oldAge!==G.age&&wasRetired&&pension>0&&!G.lifeEnded){
   G.money+=pension;G.lastAnnualSummary=G.lastAnnualSummary||[];G.lastAnnualSummary.push('Tunjangan pensiun '+fmt(pension));
   saveGame(true);render();
  }
