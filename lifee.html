@@ -159,7 +159,7 @@ function addRelation(n,type){
 }
 function findNewFriends(){
  const candidates=G.world.filter(n=>n.alive&&n.age>=6&&n.age<=18&&Math.abs(n.age-G.age)<=3&&!relationFor(n));
- for(const n of candidates.slice(0,3)){const r=addRelation(n,'Teman sekolah');r.relation=rand(25,45);n.relation=r.relation}
+ for(const n of candidates.slice(0,3)){const r=addRelation(n,'Teman sekolah'),gain=rand(25,45);r.relation=gain;n.relation=gain;rememberRelationship(n,r,'Mulai berteman di sekolah',gain)}
 }
 function schoolProgress(){
  const a=G.age;
@@ -838,7 +838,7 @@ function respondSocialInvite(npcId,choice){
 function npcSocialLinksHTML(n){
  const links=(Array.isArray(n.socialLinks)?n.socialLinks:[]).map(link=>({link,other:findNpc(link.id)})).filter(x=>x.other&&x.other.alive).sort((a,b)=>(b.link.closeness||0)-(a.link.closeness||0)).slice(0,5);
  if(!links.length)return '<div class="notice" style="margin:12px 0"><b>Lingkar pertemanan NPC</b><p class="tiny muted">Warga ini belum memiliki teman dekat yang tercatat.</p></div>';
- return '<div class="card" style="padding:12px;margin:12px 0"><b class="tiny">LINGKAR PERTEMANAN NPC</b>'+links.map(x=>'<div class="person"><div class="avatar">'+(x.other.gender==='Perempuan'?'👩':'👨')+'</div><div class="info"><b>'+esc(x.other.name)+'</b><small>'+esc(npcSocialStageName(x.link.closeness))+' • Kedekatan '+clamp(x.link.closeness)+'/100 • '+(Number(x.link.interactions)||0)+' pertemuan</small><div class="meter"><i style="width:'+clamp(x.link.closeness)+'%"></i></div><div class="tiny muted">Terakhir bertemu: '+(Math.max(0,G.age-(x.link.lastInteractionAge||G.age))===0?'tahun ini':Math.max(0,G.age-(x.link.lastInteractionAge||G.age))+' tahun lalu')+'</div></div></div>').join('')+'</div>';
+ return '<div class="card" style="padding:12px;margin:12px 0"><b class="tiny">LINGKAR PERTEMANAN NPC</b>'+links.map(x=>'<div class="person"><div class="avatar">'+(x.other.gender==='Perempuan'?'👩':'👨')+'</div><div class="info"><b>'+esc(x.other.name)+'</b><small>'+esc(npcSocialStageName(x.link.closeness))+' • Kedekatan '+clamp(x.link.closeness)+'/100 • '+(Number(x.link.interactions)||0)+' pertemuan</small><div class="meter"><i style="width:'+clamp(x.link.closeness)+'%"></i></div><div class="tiny muted">Terakhir bertemu: '+(Math.max(0,G.age-(x.link.lastInteractionAge||G.age))===0?'tahun ini':Math.max(0,G.age-(x.link.lastInteractionAge||G.age))+' tahun lalu')+'</div></div><button class="btn secondary" data-action="profile" data-id="'+x.other.id+'">Profil</button></div>').join('')+'</div>';
 }
 function npcInterests(personality){
  const interests={
@@ -1042,7 +1042,7 @@ function applyCrimeFamilyImpact(intensity){
  G.parents.forEach(p=>{if(p.alive!==false)p.relation=clamp(p.relation-rand(2,4)*scale)});
  G.siblings.forEach(s=>s.relation=clamp(s.relation-rand(1,3)*scale));
  const partner=findNpc(G.partnerId),partnerRel=partner&&relationFor(partner);
- if(partner&&partnerRel){partnerRel.relation=clamp(partnerRel.relation-rand(3,7)*scale);partner.relation=partnerRel.relation;partner.happiness=clamp(partner.happiness-rand(2,5)*scale)}
+ if(partner&&partnerRel){const before=partnerRel.relation;partnerRel.relation=clamp(partnerRel.relation-rand(3,7)*scale);partner.relation=partnerRel.relation;partner.happiness=clamp(partner.happiness-rand(2,5)*scale);rememberRelationship(partner,partnerRel,'Hubungan terdampak oleh konsekuensi dari pilihan karakter',partnerRel.relation-before)}
  G.children.forEach(cid=>{const child=findNpc(cid);if(child)child.happiness=clamp(child.happiness-rand(1,4)*scale)});
  G.stress=clamp(G.stress+Math.round(3*scale));G.reputation=clamp(G.reputation-Math.round(2*scale));
 }
@@ -1160,7 +1160,7 @@ function prisonActivity(kind){
   G.prisonVisits++;G.parents.forEach(p=>{if(p.alive!==false)p.relation=clamp(p.relation+rand(3,6))});
   G.siblings.forEach(s=>s.relation=clamp(s.relation+rand(2,4)));
   const partner=findNpc(G.partnerId),pr=partner&&relationFor(partner);
-  if(pr){pr.relation=clamp(pr.relation+3);partner.relation=pr.relation}
+  if(pr){pr.relation=clamp(pr.relation+3);partner.relation=pr.relation;rememberRelationship(partner,pr,'Menerima kunjungan keluarga selama masa hukuman',3)}
   G.children.forEach(id=>{const child=findNpc(id);if(child)child.happiness=clamp(child.happiness+3)});
   G.happiness=clamp(G.happiness+3);G.stress=clamp(G.stress-3);
   addLog('Kamu menerima kunjungan keluarga. Hubungan dengan orang-orang terdekat mulai membaik.');
