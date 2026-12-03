@@ -759,10 +759,11 @@ function simulateNpcSocialAnnual(){
    if(G.age-link.lastInteractionAge>=3)link.closeness=clamp((link.closeness||0)-1);
   });
  });
+ const processedPairs=new Set();
  for(const n of active){
   if(Math.random()>npcSocialChance(n))continue;
   const maxGap=n.age<18?4:12;
-  let candidates=active.filter(other=>other.id!==n.id&&Math.abs(other.age-n.age)<=maxGap);
+  let candidates=active.filter(other=>other.id!==n.id&&Math.abs(other.age-n.age)<=maxGap&&!processedPairs.has([n.id,other.id].sort().join(':')));
   candidates=candidates.filter(other=>{
    const sameSchool=!!(n.schoolId&&other.schoolId&&n.schoolId===other.schoolId);
    const sameWork=!!(n.jobId&&other.jobId&&n.jobId===other.jobId);
@@ -774,7 +775,7 @@ function simulateNpcSocialAnnual(){
   const newFriends=n.socialLinks.length<8?candidates.filter(other=>!n.socialLinks.some(link=>link.id===other.id)):[];
   const pool=existing.length&&Math.random()<.62?existing:(newFriends.length?newFriends:existing);
   if(!pool.length)continue;
-  const other=pick(pool),link=npcSocialLink(n,other);
+  const other=pick(pool),pairKey=[n.id,other.id].sort().join(':');processedPairs.add(pairKey);const link=npcSocialLink(n,other);
   if(!link)continue;
   const before=link.closeness,compatibility=n.personality===other.personality?2:((n.personality==='Ambisius'&&other.personality==='Disiplin')||(n.personality==='Disiplin'&&other.personality==='Ambisius')?2:0);
   const bonus=(n.personality==='Pendiam'?rand(2,5):n.personality==='Ramah'?rand(2,4):rand(1,4))+compatibility;
