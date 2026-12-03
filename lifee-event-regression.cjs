@@ -67,7 +67,9 @@ function assert(condition, message) {
       G.pendingEvent = null;
       G.job = { ...JOBS.find(job => job.id === "admin"), rank: 1, salary: 48000000, workplace: "office" };
       G.eventHistory = [];
+      window.__savedLifeEventCatalog = LIFE_EVENT_CATALOG.slice();
       const definition = LIFE_EVENT_CATALOG.find(item => item.id === "npc_promotion");
+      assert(!!definition, "Template event promosi NPC tidak tersedia.");
       LIFE_EVENT_CATALOG.splice(0, LIFE_EVENT_CATALOG.length, definition);
       const event = makeEvent();
       G.pendingEvent = event;
@@ -78,7 +80,10 @@ function assert(condition, message) {
     await page.locator("#eventPopup .life-event-choice").first().click();
     const promotionAfter = await page.evaluate(id => {
       const npc = findNpc(id);
-      return { salary: npc.salary, level: npc.careerLevel, history: npc.careerHistory || [] };
+      const result = { salary: npc.salary, level: npc.careerLevel, history: npc.careerHistory || [] };
+      LIFE_EVENT_CATALOG.splice(0, LIFE_EVENT_CATALOG.length, ...window.__savedLifeEventCatalog);
+      delete window.__savedLifeEventCatalog;
+      return result;
     }, promotionBefore.id);
     assert(promotionAfter.salary > promotionBefore.salary, "Event promosi tidak meningkatkan gaji NPC.");
     assert(promotionAfter.level > promotionBefore.level, "Event promosi tidak menaikkan level karier NPC.");
@@ -93,7 +98,9 @@ function assert(condition, message) {
       partner.partnerId = parent.id;
       G.world.push(parent, partner);
       G.eventHistory = [];
+      window.__savedLifeEventCatalog = LIFE_EVENT_CATALOG.slice();
       const definition = LIFE_EVENT_CATALOG.find(item => item.id === "npc_new_baby");
+      assert(!!definition, "Template event keluarga NPC tidak tersedia.");
       LIFE_EVENT_CATALOG.splice(0, LIFE_EVENT_CATALOG.length, definition);
       const previousRandom = Math.random;
       Math.random = () => 0;
@@ -114,6 +121,9 @@ function assert(condition, message) {
         parentLinked: parent.children.length > 0 && child && child.parents.includes(parent.id),
         partnerLinked: partner.children.includes(childId) && child && child.parents.includes(partner.id)
       };
+      LIFE_EVENT_CATALOG.splice(0, LIFE_EVENT_CATALOG.length, ...window.__savedLifeEventCatalog);
+      delete window.__savedLifeEventCatalog;
+      return result;
     }, babyBefore);
     assert(babyAfter.worldCount === babyBefore.worldCount + 1, "Event keluarga NPC tidak membuat anggota keluarga baru.");
     assert(babyAfter.parentLinked && babyAfter.partnerLinked, "Relasi orang tua dan anak NPC tidak tersambung.");
