@@ -619,7 +619,7 @@ function addChild(){
  const p=findNpc(G.partnerId);if(!G.married||!p||G.age<23||G.children.length>=5){notify('Syarat membangun keluarga belum terpenuhi.');return}
  if(!useAction('Menambah anggota keluarga'))return;
  const baby=upgradeNpc(makeNpc(0,Math.random()<.5?'Laki-laki':'Perempuan',{role:'Anakmu',wealth:0,parents:['player',p.id]}));
- G.world.push(baby);G.children.push(baby.id);p.children.push(baby.id);G.money-=Math.min(G.money,1500000);G.happiness=clamp(G.happiness+8);
+ G.world.push(baby);G.children.push(baby.id);p.children.push(baby.id);const partnerRelation=relationFor(p);if(partnerRelation)rememberRelationship(p,partnerRelation,'Menyambut kelahiran anak dan membangun keluarga bersama',0);G.money-=Math.min(G.money,1500000);G.happiness=clamp(G.happiness+8);
  addLog('Keluargamu bertambah dengan hadirnya '+baby.name+'. Kamu kini menjadi orang tua.');render();
 }
 function cityHTML(){
@@ -842,7 +842,10 @@ function respondSocialInvite(npcId,choice){
 function npcSocialLinksHTML(n){
  const links=(Array.isArray(n.socialLinks)?n.socialLinks:[]).map(link=>({link,other:findNpc(link.id)})).filter(x=>x.other&&x.other.alive).sort((a,b)=>(b.link.closeness||0)-(a.link.closeness||0)).slice(0,5);
  if(!links.length)return '<div class="notice" style="margin:12px 0"><b>Lingkar pertemanan NPC</b><p class="tiny muted">Warga ini belum memiliki teman dekat yang tercatat.</p></div>';
- return '<div class="card" style="padding:12px;margin:12px 0"><b class="tiny">LINGKAR PERTEMANAN NPC</b>'+links.map(x=>'<div class="person"><div class="avatar">'+(x.other.gender==='Perempuan'?'👩':'👨')+'</div><div class="info"><b>'+esc(x.other.name)+'</b><small>'+esc(npcSocialStageName(x.link.closeness))+' • Kedekatan '+clamp(x.link.closeness)+'/100 • '+(Number(x.link.interactions)||0)+' pertemuan</small><div class="meter"><i style="width:'+clamp(x.link.closeness)+'%"></i></div><div class="tiny muted">Terakhir bertemu: '+(Math.max(0,G.age-(x.link.lastInteractionAge||G.age))===0?'tahun ini':Math.max(0,G.age-(x.link.lastInteractionAge||G.age))+' tahun lalu')+'</div></div><button class="btn secondary" data-action="profile" data-id="'+x.other.id+'">Profil</button></div>').join('')+'</div>';
+ return '<div class="card" style="padding:12px;margin:12px 0"><b class="tiny">LINGKAR PERTEMANAN NPC</b>'+links.map(x=>{
+  const years=Math.max(0,G.age-(Number.isFinite(x.link.lastInteractionAge)?x.link.lastInteractionAge:G.age));
+  return '<div class="person"><div class="avatar">'+(x.other.gender==='Perempuan'?'👩':'👨')+'</div><div class="info"><b>'+esc(x.other.name)+'</b><small>'+esc(npcSocialStageName(x.link.closeness))+' • Kedekatan '+clamp(x.link.closeness)+'/100 • '+(Number(x.link.interactions)||0)+' pertemuan</small><div class="meter"><i style="width:'+clamp(x.link.closeness)+'%"></i></div><div class="tiny muted">Terakhir bertemu: '+(years===0?'tahun ini':years+' tahun lalu')+'</div></div><button class="btn secondary" data-action="profile" data-id="'+x.other.id+'">Profil</button></div>';
+ }).join('')+'</div>';
 }
 function npcInterests(personality){
  const interests={
@@ -968,7 +971,7 @@ function nextGeneration(npcId){
  G.siblings=siblings.map(n=>({name:n.name,age:n.age,relation:65,school:n.age<6?'Belum sekolah':n.age<13?'SD':n.age<16?'SMP':n.age<18?'SMA':'Lulus SMA'}));
  G.children=[];G.partnerId=null;G.married=false;G.job=null;G.careerYears=0;G.retiredJob=null;G.pension=0;
  G.college=null;G.education=0;G.schoolStage=0;G.schoolYear=0;G.schoolLabel='Belum sekolah';G.schoolScore=60;
- G.relationships=[];G.properties=[];G.vehicles=[];G.business=null;
+ G.relationships=[];G.socialInbox=[];G.properties=[];G.vehicles=[];G.business=null;
  G.actionUsed=false;G.actionLabel='Belum ada';G.pendingEvent=null;G.dialogue=null;G.eventHistory=[];
  G.inheritancePaid=false;G.visitCount=0;G.locationId='home';G.lastAnnualSummary=[];
  G.log=[];G.lifeEnded=false;G.world=G.world.filter(n=>n.id!==npcId);G.nextId=Math.max(G.nextId||100,100);
