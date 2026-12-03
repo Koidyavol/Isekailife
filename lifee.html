@@ -133,8 +133,29 @@ function closeSetup(){document.getElementById('setup').style.display='none'}
 
 function relationFor(n){return G.relationships.find(r=>r.id===n.id)}
 function relationValue(n){const r=relationFor(n);return r?r.relation:0}
+function relationshipStageName(value){
+ const v=clamp(value);if(v>=95)return 'Sahabat terbaik';if(v>=80)return 'Sahabat';if(v>=60)return 'Teman dekat';if(v>=40)return 'Teman';if(v>=20)return 'Kenalan';return 'Baru dikenal';
+}
+function refreshRelationshipStage(r){if(!r)return 'Baru dikenal';r.relation=clamp(r.relation);r.stage=relationshipStageName(r.relation);return r.stage}
+function rememberRelationship(n,r,description,delta){
+ if(!n||!r)return;r.lastInteractionAge=G.age;r.interactions=Math.max(0,Number(r.interactions)||0)+1;r.history=Array.isArray(r.history)?r.history:[];
+ r.history.push({age:G.age,text:String(description||'Menghabiskan waktu bersama'),change:Number(delta)||0});while(r.history.length>8)r.history.shift();n.relation=r.relation;refreshRelationshipStage(r);
+}
+function decayRelationshipsAnnual(){
+ if(!Array.isArray(G.relationships))return;
+ for(const r of G.relationships){const n=findNpc(r.id);if(!n||!n.alive)continue;
+  if(!Number.isFinite(r.lastInteractionAge)){r.lastInteractionAge=G.age;refreshRelationshipStage(r);continue}
+  if(G.age-r.lastInteractionAge<2)continue;
+  const before=Number(r.relation)||0,decay=G.partnerId===n.id?1:(before>=60?1:before>=30?2:1);
+  r.relation=clamp(before-decay);n.relation=r.relation;refreshRelationshipStage(r);
+  if(r.relation<before&&r.lastDecayNoticeAge!==G.age&&[20,40,60,80].some(v=>before>=v&&r.relation<v)){r.lastDecayNoticeAge=G.age;addLog('Hubunganmu dengan '+n.name+' mulai merenggang karena sudah lama tidak berinteraksi.')}
+ }
+}
 function addRelation(n,type){
- if(!n)return;let r=relationFor(n);if(!r){r={id:n.id,relation:10,type:type||'Kenalan'};G.relationships.push(r)}if(type)r.type=type;n.relation=r.relation;return r;
+ if(!n)return;let r=relationFor(n);
+ if(!r){r={id:n.id,relation:10,type:type||'Kenalan',lastInteractionAge:G.age,interactions:0,history:[],stage:'Baru dikenal'};G.relationships.push(r)}
+ else{r.history=Array.isArray(r.history)?r.history:[];if(!Number.isFinite(r.interactions))r.interactions=0;if(!Number.isFinite(r.lastInteractionAge))r.lastInteractionAge=G.age;if(type&&(!r.type||r.type==='Kenalan'))r.type=type}
+ n.relation=r.relation;refreshRelationshipStage(r);return r;
 }
 function findNewFriends(){
  const candidates=G.world.filter(n=>n.alive&&n.age>=6&&n.age<=18&&Math.abs(n.age-G.age)<=3&&!relationFor(n));
@@ -262,6 +283,7 @@ function ensureWorldSystems(){
  G.world.forEach(upgradeNpc);
  G.parents=(G.parents||[]).map(p=>({...p,alive:p.alive!==false,age:p.age||40,salary:p.salary||36000000,income:p.income||p.salary||36000000,job:p.job||'Pegawai kantor'}));
  G.siblings=G.siblings||[];G.children=G.children||[];G.relationships=G.relationships||[];
+ G.relationships.forEach(r=>{r.history=Array.isArray(r.history)?r.history:[];r.interactions=Math.max(0,Number(r.interactions)||0);if(!Number.isFinite(r.lastInteractionAge))r.lastInteractionAge=G.age;refreshRelationshipStage(r)});
  G.achievements=G.achievements||[];G.lastAnnualSummary=G.lastAnnualSummary||[];
  G.familyWealth=Math.max(0,G.familyWealth||0);
 }
@@ -336,7 +358,7 @@ function ageUp(){
   if(G.age>=60)G.health=clamp(G.health+rand(-5,0));else G.health=clamp(G.health+rand(-3,1));
   G.happiness=clamp(G.happiness+rand(-2,1));
  }
- annualEconomy();simulateWorld();promotionCheck();schoolProgress();simulateCrimeAnnual();
+ annualEconomy();simulateWorld();decayRelationshipsAnnual();promotionCheck();schoolProgress();simulateCrimeAnnual();
  if(G.college){
   G.college.year++;
   if(G.college.year<=3){G.money-=6500000;G.lastAnnualSummary.push('Biaya kuliah '+fmt(6500000))}
@@ -521,12 +543,13 @@ function replyConversation(i){
  const positive=(affinities[n.personality]||[]).includes(topic);
  const recoveryTopics=['change','recovery','responsibility','trust','listen','empathy','apology','boundaries','patience','progress','choices'];
  const gain=guarded?(recovering&&recoveryTopics.includes(topic)?rand(8,12):rand(1,5)):(positive?rand(8,11):rand(4,8));
- r.relation=clamp(r.relation+gain);n.relation=r.relation;n.happiness=clamp(n.happiness+rand(1,3));
+ r.relation=clamp(r.relation+gain);n.relation=r.relation;refreshRelationshipStage(r);n.happiness=clamp(n.happiness+rand(1,3));
  G.happiness=clamp(G.happiness+2);G.stress=clamp(G.stress-2);
  const response=pickNpcDialogueLine(n,'reply:'+topic,responses[topic]||responses.wellbeing);
  const extraChance=positive?0.7:(r.relation>=70?0.55:0.25);
  const extra=Math.random()<extraChance?' '+pickNpcDialogueLine(n,'personality:'+n.personality,personalityLines[n.personality]||personalityLines.Ramah):'';
  const finalResponse=response.replaceAll('{work}',work).replaceAll('{location}',location)+extra;
+ rememberRelationship(n,r,'Mengobrol tentang '+(dialogue.choices[i]||'kehidupan sehari-hari').toLowerCase()+'. '+n.name+': '+finalResponse,gain);
  addLog('Mengobrol dengan '+n.name+' tentang '+(dialogue.choices[i]||'kehidupan sehari-hari').toLowerCase()+'. '+n.name+': "'+finalResponse+'"');
  const body=document.getElementById('profileBody');
  body.innerHTML='<div class="avatar" style="width:58px;height:58px;font-size:27px;margin:12px 0">'+(n.gender==='Perempuan'?'👩':'👨')+'</div><h2>'+esc(n.name)+'</h2><div class="event"><b>'+esc(G.name)+'</b><p>'+esc(dialogue.choices[i]||'Mengobrol')+'</p><b>'+esc(n.name)+'</b><p>'+esc(finalResponse)+'</p></div><div class="notice">Kedekatan sekarang: '+r.relation+'/100</div><button class="btn" data-action="closeProfile">Selesai</button>';
@@ -580,13 +603,13 @@ function applyJob(jobId){
 }
 function meetNpc(npcId){
  const n=findNpc(npcId);if(!n||!n.alive||G.age<6||n.age<6||n.partnerId){notify('Belum bisa berkenalan dengan warga tersebut.');return}
- if(!useAction('Berkenalan'))return;const r=addRelation(n,'Kenalan');r.relation=clamp(r.relation+rand(10,16));n.relation=r.relation;
+ if(!useAction('Berkenalan'))return;const r=addRelation(n,'Kenalan');const gain=rand(10,16);r.relation=clamp(r.relation+gain);n.relation=r.relation;rememberRelationship(n,r,'Pertama kali berkenalan di '+((LIFE_LOCATIONS.find(l=>l.id===n.locationId)||{}).name||'lingkungan kota'),gain);
  G.confidence=clamp(G.confidence+1);addLog('Kamu berkenalan dengan '+n.name+' di '+((LIFE_LOCATIONS.find(l=>l.id===n.locationId)||{}).name||'lingkungan kota')+'.');render();
 }
 function startDating(npcId){
  const n=findNpc(npcId),r=n&&relationFor(n);
  if(G.age<18||G.partnerId||G.married||!n||!n.alive||n.age<18||n.gender===G.gender||!r||r.relation<45){notify('Kalian belum memenuhi syarat untuk mulai berpacaran.');return}
- if(!useAction('Memulai hubungan'))return;G.partnerId=n.id;r.type='Pasangan';r.relation=clamp(r.relation+10);n.partnerId='player';n.maritalStatus='Berpacaran';addLog('Kamu dan '+n.name+' mulai menjalin hubungan.');render();
+ if(!useAction('Memulai hubungan'))return;G.partnerId=n.id;r.type='Pasangan';r.relation=clamp(r.relation+10);rememberRelationship(n,r,'Mulai menjalin hubungan sebagai pasangan',10);n.partnerId='player';n.maritalStatus='Berpacaran';addLog('Kamu dan '+n.name+' mulai menjalin hubungan.');render();
 }
 function proposeMarriage(){
  const p=findNpc(G.partnerId);if(!p||G.age<18||relationValue(p)<65||G.married){notify('Hubungan kalian belum siap untuk menikah.');return}
@@ -750,11 +773,16 @@ function peopleHTML(){
  html+=G.children.length?G.children.map(cid=>{const c=findNpc(cid);return c?'<div class="person"><div class="avatar">'+(c.gender==='Perempuan'?'👧':'👦')+'</div><div class="info"><b>'+esc(c.name)+'</b><small>Anak • Usia '+c.age+' • '+esc(c.role)+'</small></div><button class="btn secondary" data-action="profile" data-id="'+c.id+'">Profil</button></div>':''}).join(''):'<div class="empty">Belum memiliki anak.</div>';
  html+='<div class="barline"></div><h2 class="section-title">Teman dan kenalan</h2>';
  const friends=G.relationships.map(r=>({r,n:findNpc(r.id)})).filter(x=>x.n&&x.n.alive);
- html+=friends.length?friends.slice(0,16).map(x=>'<div class="person"><div class="avatar">'+(x.n.gender==='Perempuan'?'👩':'👨')+'</div><div class="info"><b>'+esc(x.n.name)+'</b><small>'+esc(x.r.type)+' • Usia '+x.n.age+' • Kedekatan '+x.r.relation+'/100</small><div class="meter"><i style="width:'+x.r.relation+'%"></i></div></div><button class="btn secondary" data-action="profile" data-id="'+x.n.id+'">Profil</button><button class="btn secondary" data-action="activity" data-kind="talk" data-target="'+x.n.id+'" '+(G.actionUsed||G.pendingEvent?'disabled':'')+'>Bicara</button>'+(!G.partnerId&&!G.married&&G.age>=18&&x.n.age>=18&&x.n.gender!==G.gender&&x.r.relation>=45&&!x.n.partnerId?'<button class="btn soft" data-action="date" data-id="'+x.n.id+'" '+(G.actionUsed||G.pendingEvent?'disabled':'')+'>Ajak kencan</button>':'')+'</div>').join(''):'<div class="empty">Kamu akan mengenal orang lain di sekolah, tempat kerja, dan kota.</div>';
+ html+=friends.length?friends.slice(0,16).map(x=>'<div class="person"><div class="avatar">'+(x.n.gender==='Perempuan'?'👩':'👨')+'</div><div class="info"><b>'+esc(x.n.name)+'</b><small>'+esc(x.r.type)+' • '+esc(relationshipStageName(x.r.relation))+' • Usia '+x.n.age+' • Kedekatan '+x.r.relation+'/100</small><div class="meter"><i style="width:'+x.r.relation+'%"></i></div></div><button class="btn secondary" data-action="profile" data-id="'+x.n.id+'">Profil</button><button class="btn secondary" data-action="activity" data-kind="talk" data-target="'+x.n.id+'" '+(G.actionUsed||G.pendingEvent?'disabled':'')+'>Bicara</button>'+(!G.partnerId&&!G.married&&G.age>=18&&x.n.age>=18&&x.n.gender!==G.gender&&x.r.relation>=45&&!x.n.partnerId?'<button class="btn soft" data-action="date" data-id="'+x.n.id+'" '+(G.actionUsed||G.pendingEvent?'disabled':'')+'>Ajak kencan</button>':'')+'</div>').join(''):'<div class="empty">Kamu akan mengenal orang lain di sekolah, tempat kerja, dan kota.</div>';
  html+='</div><div class="card"><h2 class="section-title">Hubungan dewasa</h2><p class="tiny muted">Hubungan romantis tersedia setelah karakter berusia 18 tahun. Kedekatan dibangun melalui interaksi yang saling menghormati.</p>';
  if(G.age>=18&&!G.partnerId){const candidates=G.world.filter(n=>n.alive&&n.age>=18&&Math.abs(n.age-G.age)<=10&&n.gender!==G.gender&&!n.partnerId&&!G.relationships.some(r=>r.id===n.id)).slice(0,5);html+=candidates.map(n=>'<div class="item flex"><div><b>'+esc(n.name)+'</b><div class="tiny muted">Usia '+n.age+' • '+esc(n.personality)+'</div></div><button class="btn secondary" data-action="meet" data-id="'+n.id+'" '+(G.actionUsed||G.pendingEvent?'disabled':'')+'>Kenalan</button></div>').join('')}
  else if(partner)html+='<div class="row">'+(G.married?'<button class="btn good" data-action="child" '+(G.age<23||G.actionUsed||G.pendingEvent?'disabled':'')+'>Tambah anak</button>':'<button class="btn soft" data-action="marry" '+(relationValue(partner)<65||G.actionUsed||G.pendingEvent?'disabled':'')+'>Lamar menikah</button>')+'<button class="btn secondary" data-action="activity" data-kind="talk" data-target="'+partner.id+'" '+(G.actionUsed||G.pendingEvent?'disabled':'')+'>Bicara</button></div>';
  return html+'</div>';
+}
+function relationshipDetailsHTML(n,r){
+ if(!r)return '<div class="notice" style="margin:12px 0"><b>Hubungan sosial</b><p class="tiny muted">Kamu belum memiliki riwayat interaksi dengan warga ini.</p></div>';
+ const last=Math.max(0,G.age-(Number.isFinite(r.lastInteractionAge)?r.lastInteractionAge:G.age)),history=(Array.isArray(r.history)?r.history:[]).slice().reverse().slice(0,4);
+ return '<div class="card" style="padding:12px;margin:12px 0"><b class="tiny">PERKEMBANGAN HUBUNGAN</b><div class="grid" style="margin-top:8px"><div class="stat"><div class="l">Status kedekatan</div><div class="n" style="font-size:15px">'+esc(relationshipStageName(r.relation))+'</div></div><div class="stat"><div class="l">Total interaksi</div><div class="n">'+(Number(r.interactions)||0)+'</div></div><div class="stat"><div class="l">Terakhir berinteraksi</div><div class="n" style="font-size:14px">'+(last===0?'Tahun ini':last+' tahun lalu')+'</div></div><div class="stat"><div class="l">Kedekatan</div><div class="n">'+clamp(r.relation)+'/100</div></div></div><div class="meter"><i style="width:'+clamp(r.relation)+'%"></i></div><div class="barline"></div><b class="tiny">MEMORI INTERAKSI</b>'+(history.length?history.map(h=>'<div class="item"><div class="tiny">'+esc(h.text)+'</div><div class="tiny muted">Usia '+h.age+' • '+(h.change>0?'+'+h.change:h.change)+'</div></div>').join(''):'<p class="tiny muted">Belum ada kenangan khusus. Mulailah dengan berkenalan atau mengobrol.</p>')+'</div>';
 }
 function openProfile(npcId){
  const n=findNpc(npcId);if(!n)return;
@@ -769,7 +797,7 @@ function openProfile(npcId){
   ['Performa',n.performance??55,'⭐'],
   ['Kedekatan',r?r.relation:(n.relation||0),'🤝']
  ];
- body.innerHTML='<div class="avatar" style="width:60px;height:60px;font-size:28px;margin:12px 0">'+(n.gender==='Perempuan'?'👩':'👨')+'</div><h2 style="margin:4px 0">'+esc(n.name)+'</h2><p class="muted">'+esc(n.role)+' • '+esc(n.personality)+'</p><div class="grid"><div class="stat"><div class="l">Usia</div><div class="n">'+n.age+'</div></div><div class="stat"><div class="l">Pendidikan</div><div class="n">'+(n.education||0)+'</div></div><div class="stat"><div class="l">Pendapatan/tahun</div><div class="n" style="font-size:14px">'+fmt(n.salary||0)+'</div></div><div class="stat"><div class="l">Kekayaan</div><div class="n" style="font-size:14px">'+fmt(n.wealth||0)+'</div></div></div><div class="card" style="padding:12px;margin:12px 0"><b class="tiny">STATISTIK WARGA</b>'+statRows.map(x=>'<div style="margin:9px 0"><div class="flex tiny"><span>'+x[2]+' '+x[0]+'</span><b>'+clamp(x[1])+'/100</b></div><div class="meter"><i style="width:'+clamp(x[1])+'%"></i></div></div>').join('')+'</div><div class="notice" style="margin:12px 0">Pekerjaan: '+esc(n.job||n.role)+'<br>Pendapatan: '+fmt(n.salary||0)+'/tahun<br>Lokasi rutin: '+esc((LIFE_LOCATIONS.find(l=>l.id===n.locationId)||{}).name||'Rumah')+'<br>Rutinitas: '+esc(n.routine||'Kegiatan harian')+'<br>Status: '+esc(n.maritalStatus||'Tidak diketahui')+'</div>'+(parents.length?'<p class="tiny muted">Orang tua: '+parents.map(esc).join(', ')+'</p>':'')+(partner?'<p class="tiny muted">Pasangan: '+esc(partner.name)+'</p>':'')+(children.length?'<p class="tiny muted">Anak: '+children.map(c=>esc(c.name)).join(', ')+'</p>':'')+'<button class="btn secondary" data-action="closeProfile">Tutup profil</button>';
+ body.innerHTML='<div class="avatar" style="width:60px;height:60px;font-size:28px;margin:12px 0">'+(n.gender==='Perempuan'?'👩':'👨')+'</div><h2 style="margin:4px 0">'+esc(n.name)+'</h2><p class="muted">'+esc(n.role)+' • '+esc(n.personality)+'</p><div class="grid"><div class="stat"><div class="l">Usia</div><div class="n">'+n.age+'</div></div><div class="stat"><div class="l">Pendidikan</div><div class="n">'+(n.education||0)+'</div></div><div class="stat"><div class="l">Pendapatan/tahun</div><div class="n" style="font-size:14px">'+fmt(n.salary||0)+'</div></div><div class="stat"><div class="l">Kekayaan</div><div class="n" style="font-size:14px">'+fmt(n.wealth||0)+'</div></div></div><div class="card" style="padding:12px;margin:12px 0"><b class="tiny">STATISTIK WARGA</b>'+statRows.map(x=>'<div style="margin:9px 0"><div class="flex tiny"><span>'+x[2]+' '+x[0]+'</span><b>'+clamp(x[1])+'/100</b></div><div class="meter"><i style="width:'+clamp(x[1])+'%"></i></div></div>').join('')+'</div>'+relationshipDetailsHTML(n,r)+'<div class="notice" style="margin:12px 0">Pekerjaan: '+esc(n.job||n.role)+'<br>Pendapatan: '+fmt(n.salary||0)+'/tahun<br>Lokasi rutin: '+esc((LIFE_LOCATIONS.find(l=>l.id===n.locationId)||{}).name||'Rumah')+'<br>Rutinitas: '+esc(n.routine||'Kegiatan harian')+'<br>Status: '+esc(n.maritalStatus||'Tidak diketahui')+'</div>'+(parents.length?'<p class="tiny muted">Orang tua: '+parents.map(esc).join(', ')+'</p>':'')+(partner?'<p class="tiny muted">Pasangan: '+esc(partner.name)+'</p>':'')+(children.length?'<p class="tiny muted">Anak: '+children.map(c=>esc(c.name)).join(', ')+'</p>':'')+'<button class="btn secondary" data-action="closeProfile">Tutup profil</button>';
  document.getElementById('profile').style.display='flex';
 }
 
