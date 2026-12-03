@@ -1324,10 +1324,144 @@ homeHTML=function(){
 lifeeEnsureFamily();
 /* END LIFE EXPANSION STAGE 1 */
 
+
+/* LIFE EXPANSION STAGE 2 — career progression and autonomous NPC employment */
+function lifeeEnsureCareer(){
+ if(!G)return;
+ G.careerHistory=Array.isArray(G.careerHistory)?G.careerHistory:[];
+ G.careerHistory=G.careerHistory.slice(-60);
+ G.careerYears=Math.max(0,Number(G.careerYears)||0);
+ G.workPerformance=clamp(G.workPerformance??55);
+ G.pension=Math.max(0,Number(G.pension)||0);
+ G.world.forEach(n=>{
+  n.careerHistory=Array.isArray(n.careerHistory)?n.careerHistory:[];
+  n.careerYears=Math.max(0,Number(n.careerYears)||0);
+  n.careerLevel=Math.max(1,Number(n.careerLevel)||1);
+  n.performance=clamp(n.performance??55);
+ });
+}
+const __lifeeCareerEnsure=ensureWorldSystems;
+ensureWorldSystems=function(){__lifeeCareerEnsure();lifeeEnsureCareer()};
+function lifeeCareerLog(type,job,extra){
+ if(!G)return;
+ const item={age:G.age,year:G.year,type,job:job?.name||'Pekerjaan',salary:job?.salary||0,rank:job?.rank||1,extra:extra||''};
+ G.careerHistory=G.careerHistory||[];G.careerHistory.unshift(item);G.careerHistory=G.careerHistory.slice(0,40);
+}
+const __lifeeBaseApplyJob=applyJob;
+applyJob=function(jobId){
+ const previous=G?.job?.id||null;
+ __lifeeBaseApplyJob(jobId);
+ if(G?.job&&G.job.id!==previous){
+  lifeeCareerLog('Mulai bekerja',G.job,'Diterima melalui proses wawancara');
+  addLog('Babak karier baru dimulai sebagai '+G.job.name+'.');
+  saveGame(true);render();
+ }
+};
+const __lifeeBasePromotionCheck=promotionCheck;
+promotionCheck=function(){
+ const oldRank=G?.job?.rank||0,oldSalary=G?.job?.salary||0;
+ __lifeeBasePromotionCheck();
+ if(G?.job&&(G.job.rank||1)>oldRank){
+  lifeeCareerLog('Promosi',G.job,'Gaji naik dari '+fmt(oldSalary)+' menjadi '+fmt(G.job.salary));
+  G.promotionCount=(G.promotionCount||0)+1;
+ }
+};
+function resignJob(){
+ if(!G?.job){notify('Kamu belum memiliki pekerjaan.');return}
+ const old={...G.job};
+ lifeeCareerLog('Mengundurkan diri',old,'Mengakhiri pekerjaan atas keputusan sendiri');
+ G.retiredJob=null;G.job=null;G.careerYears=0;G.workPerformance=clamp(G.workPerformance-4);
+ addLog('Kamu mengundurkan diri dari pekerjaan sebagai '+old.name+'.');
+ render();notify('Kamu sudah mengundurkan diri.');
+}
+function retirePlayer(){
+ if(!G?.job||G.age<60){notify('Pensiun tersedia mulai usia 60 tahun saat masih bekerja.');return}
+ const old={...G.job};G.retiredJob=old.name;G.pension=Math.max(G.pension||0,Math.round((old.salary||0)*.48));
+ lifeeCareerLog('Pensiun',old,'Pensiun dengan tunjangan tahunan '+fmt(G.pension));
+ G.job=null;G.careerYears=0;addLog('Kamu pensiun dari pekerjaan sebagai '+old.name+'. Tunjangan pensiun '+fmt(G.pension)+' per tahun.');
+ render();notify('Masa pensiun dimulai.');
+}
+const __lifeeBaseAgeAfterCareer=ageUp;
+ageUp=function(){
+ const oldAge=G?.age,wasRetired=!!(G?.retiredJob&&!G?.job),pension=G?.pension||0;
+ __lifeeBaseAgeAfterCareer();
+ if(G&&oldAge!==G.age&&wasRetired&&pension>0){
+  G.money+=pension;G.lastAnnualSummary=G.lastAnnualSummary||[];G.lastAnnualSummary.push('Tunjangan pensiun '+fmt(pension));
+  saveGame(true);render();
+ }
+};
+const __lifeeBaseDoActivity=doActivity;
+doActivity=function(kind,target){
+ if(kind==='careerTraining'){
+  if(!G.job){notify('Kamu belum memiliki pekerjaan.');return}
+  if(!useAction('Pelatihan karier'))return;
+  G.workPerformance=clamp(G.workPerformance+rand(6,10));G.intelligence=clamp(G.intelligence+1);
+  G.discipline=clamp(G.discipline+2);G.stress=clamp(G.stress+3);G.energy=clamp(G.energy-9);
+  addLog('Kamu mengikuti pelatihan untuk meningkatkan keterampilan sebagai '+G.job.name+'.');
+  render();notify('Keterampilan kerja meningkat.');return;
+ }
+ __lifeeBaseDoActivity(kind,target);
+};
+const __lifeeBaseCareerHTML=careerHTML;
+careerHTML=function(){
+ let html=__lifeeBaseCareerHTML();
+ html+='<div class="card"><h2 class="section-title">Pengembangan karier</h2>';
+ if(G.job){
+  html+='<div class="notice">Performa kerja '+G.workPerformance+'/100. Pertahankan performa dan masa kerja untuk membuka peluang promosi.</div>';
+  html+='<button class="btn secondary" data-action="activity" data-kind="careerTraining" '+(G.actionUsed||G.pendingEvent?'disabled':'')+'>📘 Ikuti pelatihan keterampilan</button>';
+  if(G.age>=60)html+='<button class="btn soft" style="margin-left:6px" data-action="retire" '+(G.actionUsed||G.pendingEvent?'disabled':'')+'>🌅 Pensiun</button>';
+ }else if(G.retiredJob){
+  html+='<div class="notice">Pensiun dari '+esc(G.retiredJob)+'. Tunjangan tahunan: <b>'+fmt(G.pension||0)+'</b>.</div>';
+ }else html+='<p class="tiny muted">Pengalaman, pendidikan, dan reputasi membuka lebih banyak pilihan pekerjaan.</p>';
+ html+='<h3 class="section-title" style="margin-top:14px">Riwayat pekerjaan</h3>';
+ html+=(G.careerHistory||[]).length?G.careerHistory.map(h=>'<div class="item"><b>'+esc(h.type)+' • '+esc(h.job)+'</b><div class="tiny muted">Usia '+h.age+' • '+fmt(h.salary)+'/tahun • '+esc(h.extra||'')+'</div></div>').join(''):'<div class="empty">Riwayat karier akan tercatat saat kamu mulai bekerja.</div>';
+ return html+'</div>';
+};
+const __lifeeBaseSimWorld=simulateWorld;
+simulateWorld=function(){
+ const previous=new Map((G.world||[]).map(n=>[n.id,{jobId:n.jobId,salary:n.salary,careerLevel:n.careerLevel,age:n.age}]));
+ __lifeeBaseSimWorld();
+ for(const n of G.world){
+  if(!n.alive||n.age<18||n.age>=65||n.student||!n.jobId)continue;
+  n.careerHistory=Array.isArray(n.careerHistory)?n.careerHistory:[];
+  const old=previous.get(n.id);
+  if(old&&old.jobId!==n.jobId){
+   n.careerHistory.unshift({age:n.age,job:n.job,type:'Pindah pekerjaan',salary:n.salary||0});
+   n.careerHistory=n.careerHistory.slice(0,12);
+  }
+  if((n.careerYears||0)>=5&&n.performance>=72&&Math.random()<.085){
+   const options=JOBS.filter(j=>j.min<=n.age&&j.edu<=(n.education||0)&&j.salary>(n.salary||0)*1.08).sort((a,b)=>a.salary-b.salary);
+   if(options.length){
+    const next=options[0];n.jobId=next.id;n.job=next.name;n.salary=Math.round(next.salary*(.95+Math.random()*.15));
+    n.careerLevel=(n.careerLevel||1)+1;n.careerYears=0;n.performance=clamp(n.performance-5);
+    n.workplace={locationId:locationForJob(next.id),name:(LIFE_LOCATIONS.find(l=>l.id===locationForJob(next.id))||{}).name||'Tempat kerja'};
+    n.careerHistory.unshift({age:n.age,job:n.job,type:'Pindah ke posisi lebih tinggi',salary:n.salary});
+    n.careerHistory=n.careerHistory.slice(0,12);n.role='Pekerja';refreshNpcLocation(n);
+   }
+  }else if(n.performance<18&&Math.random()<.035){
+   const options=JOBS.filter(j=>j.min<=n.age&&j.edu<=(n.education||0)&&j.salary<=(n.salary||0)*.95);
+   if(options.length){
+    const next=pick(options);n.jobId=next.id;n.job=next.name;n.salary=next.salary;n.careerYears=0;
+    n.workplace={locationId:locationForJob(next.id),name:(LIFE_LOCATIONS.find(l=>l.id===locationForJob(next.id))||{}).name||'Tempat kerja'};
+    n.careerHistory.unshift({age:n.age,job:n.job,type:'Berganti bidang pekerjaan',salary:n.salary});
+    n.careerHistory=n.careerHistory.slice(0,12);refreshNpcLocation(n);
+   }
+  }
+ }
+};
+const __lifeeBaseActivityHTML=activityHTML;
+activityHTML=function(){
+ let html=__lifeeBaseActivityHTML();
+ if(G.job)html=html.replace('</div></div>', '<div class="item flex"><div><b>📘 Pelatihan karier</b><div class="tiny muted">Meningkatkan performa dan keterampilan kerja.</div></div><button class="btn secondary" data-action="activity" data-kind="careerTraining" '+(G.actionUsed||G.pendingEvent?'disabled':'')+'>Latihan</button></div></div></div>');
+ return html;
+};
+lifeeEnsureCareer();
+/* END LIFE EXPANSION STAGE 2 */
+
 document.addEventListener('click',e=>{
  const tabBtn=e.target.closest('[data-tab]');if(tabBtn){tab=tabBtn.dataset.tab;render();return}
  const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action;
- if(a==='new')openSetup();else if(a==='closeSetup')closeSetup();else if(a==='create')createLife();else if(a==='save')saveGame(false);else if(a==='restart')restart();else if(a==='age')ageUp();else if(a==='event')chooseEvent(Number(b.dataset.choice));else if(a==='activity')doActivity(b.dataset.kind,b.dataset.target);else if(a==='job')applyJob(b.dataset.job);else if(a==='college')enrollCollege(b.dataset.course);else if(a==='resign'){if(G.job){G.job=null;G.careerYears=0;addLog('Kamu mengundurkan diri dari pekerjaan.');render()}}else if(a==='profile')openProfile(b.dataset.id);else if(a==='closeProfile')document.getElementById('profile').style.display='none';else if(a==='meet')meetNpc(b.dataset.id);else if(a==='marry')proposeMarriage();else if(a==='child')addChild();else if(a==='bank')bankAction(b.dataset.kind,Number(b.dataset.value));else if(a==='invest')investAction(b.dataset.kind,Number(b.dataset.value));else if(a==='property')buyProperty(b.dataset.kind);else if(a==='vehicle')buyVehicle(b.dataset.kind);else if(a==='loan')takeLoan();else if(a==='business')startBusiness();else if(a==='date')startDating(b.dataset.id);else if(a==='visit')visitLocation(b.dataset.id);else if(a==='reply')replyConversation(Number(b.dataset.choice));else if(a==='crime')commitCrime(b.dataset.route);else if(a==='court')resolveCrimeCourt(Number(b.dataset.choice));else if(a==='crimeNetwork')joinCrimeNetwork();else if(a==='orgMeet')meetCrimeOrganization();else if(a==='prisonAction')prisonActivity(b.dataset.kind);else if(a==='leaveCrime')leaveCrimeNetwork();else if(a==='rehab')crimeRehab();else if(a==='socialReply')respondSocialInvite(b.dataset.id,Number(b.dataset.choice));else if(a==='nextgen')nextGeneration(b.dataset.id);
+ if(a==='new')openSetup();else if(a==='closeSetup')closeSetup();else if(a==='create')createLife();else if(a==='save')saveGame(false);else if(a==='restart')restart();else if(a==='age')ageUp();else if(a==='event')chooseEvent(Number(b.dataset.choice));else if(a==='activity')doActivity(b.dataset.kind,b.dataset.target);else if(a==='job')applyJob(b.dataset.job);else if(a==='college')enrollCollege(b.dataset.course);else if(a==='resign')resignJob();else if(a==='retire')retirePlayer();else if(a==='profile')openProfile(b.dataset.id);else if(a==='closeProfile')document.getElementById('profile').style.display='none';else if(a==='meet')meetNpc(b.dataset.id);else if(a==='marry')proposeMarriage();else if(a==='child')addChild();else if(a==='bank')bankAction(b.dataset.kind,Number(b.dataset.value));else if(a==='invest')investAction(b.dataset.kind,Number(b.dataset.value));else if(a==='property')buyProperty(b.dataset.kind);else if(a==='vehicle')buyVehicle(b.dataset.kind);else if(a==='loan')takeLoan();else if(a==='business')startBusiness();else if(a==='date')startDating(b.dataset.id);else if(a==='visit')visitLocation(b.dataset.id);else if(a==='reply')replyConversation(Number(b.dataset.choice));else if(a==='crime')commitCrime(b.dataset.route);else if(a==='court')resolveCrimeCourt(Number(b.dataset.choice));else if(a==='crimeNetwork')joinCrimeNetwork();else if(a==='orgMeet')meetCrimeOrganization();else if(a==='prisonAction')prisonActivity(b.dataset.kind);else if(a==='leaveCrime')leaveCrimeNetwork();else if(a==='rehab')crimeRehab();else if(a==='socialReply')respondSocialInvite(b.dataset.id,Number(b.dataset.choice));else if(a==='nextgen')nextGeneration(b.dataset.id);
 });
 window.addEventListener('beforeunload',()=>saveGame(true));
 startScreen();
