@@ -429,7 +429,7 @@ function replyConversation(i){
  if(!G.dialogue)return;
  const dialogue=G.dialogue,n=findNpc(dialogue.npcId);
  if(!n){G.dialogue=null;return}
- const r=addRelation(n,'Kenalan'),topic=dialogue.topics?.[i]||['wellbeing','interests','story','support'][i]||'wellbeing';
+ const r=addRelation(n,null),topic=dialogue.topics?.[i]||['wellbeing','interests','story','support'][i]||'wellbeing';
  const guarded=G.crimeRecord.length>0||G.crimeHeat>=55,recovering=G.rehabCount>0&&G.crimeHeat<45;
  const work=n.job||(n.student?'kegiatan sekolah':'kegiatan sehari-hari');
  const responses={
