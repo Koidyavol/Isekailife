@@ -548,7 +548,8 @@ function replyConversation(i){
  const response=pickNpcDialogueLine(n,'reply:'+topic,responses[topic]||responses.wellbeing);
  const extraChance=positive?0.7:(r.relation>=70?0.55:0.25);
  const extra=Math.random()<extraChance?' '+pickNpcDialogueLine(n,'personality:'+n.personality,personalityLines[n.personality]||personalityLines.Ramah):'';
- const finalResponse=response.replaceAll('{work}',work).replaceAll('{location}',location)+extra;
+ const interestNote=(topic==='interests'||topic==='favorites')&&Array.isArray(n.interests)&&n.interests.length?' Belakangan ini aku juga tertarik pada '+n.interests.join(' dan ')+'.':'';
+ const finalResponse=response.replaceAll('{work}',work).replaceAll('{location}',location)+extra+interestNote;
  rememberRelationship(n,r,'Mengobrol tentang '+(dialogue.choices[i]||'kehidupan sehari-hari').toLowerCase()+'. '+n.name+': '+finalResponse,gain);
  addLog('Mengobrol dengan '+n.name+' tentang '+(dialogue.choices[i]||'kehidupan sehari-hari').toLowerCase()+'. '+n.name+': "'+finalResponse+'"');
  const body=document.getElementById('profileBody');
