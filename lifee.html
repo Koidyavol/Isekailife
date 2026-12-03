@@ -1982,6 +1982,8 @@ function lifeeEventTarget(type){
  else if(type==='child')list=(G.children||[]).map(findNpc).filter(n=>n&&n.alive!==false);
  else if(type==='schoolChild')list=(G.children||[]).map(findNpc).filter(n=>n&&n.alive!==false&&n.age>=6&&n.age<=18);
  else if(type==='partner'){const p=findNpc(G.partnerId);list=p&&p.alive!==false?[p]:[]}
+ else if(type==='singleAdult')list=world.filter(n=>n.age>=22&&n.age<60&&!n.partnerId);
+ else if(type==='npcParent')list=world.filter(n=>n.age>=23&&n.age<42&&n.partnerId&&n.partnerId!=='player'&&(n.children||[]).length<4);
  return list.length?pick(list):null;
 }
 function lifeeEventEligible(event){
