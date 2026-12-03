@@ -1932,7 +1932,7 @@ const LIFE_EVENT_CATALOG=[
 {id:'career_raise',cat:'Karier',when:'working',title:'Pembicaraan kenaikan gaji',text:'Hasil kerjamu cukup baik. Ada kesempatan untuk membahas penyesuaian gaji.',choices:[{label:'Ajukan kenaikan secara profesional',hint:'Ada peluang memperoleh kenaikan gaji.',effect:{player:{salaryPercent:6,performance:2,stats:{confidence:3,stress:1}}}},{label:'Tunggu evaluasi berikutnya',hint:'Kamu memperkuat hasil kerja terlebih dahulu.',effect:{player:{performance:5,stats:{discipline:2}}}}]},
 {id:'career_mentor',cat:'Karier',when:'working',target:'coworker',title:'Rekan kerja butuh mentor',text:'{npc} meminta saran untuk menyelesaikan tugas dan menyesuaikan diri di tempat kerja.',choices:[{label:'Bimbing dengan sabar',hint:'Kemampuan komunikasi dan kerja sama meningkat.',effect:{player:{performance:4,reputation:3,stats:{confidence:2}},target:{stats:{performance:7,confidence:3,happiness:3},relationDelta:7}}},{label:'Berikan panduan singkat',hint:'Kamu membantu tanpa meninggalkan tugas utama.',effect:{player:{performance:2,stats:{discipline:2}},target:{stats:{performance:3},relationDelta:3}}}]},
 {id:'career_coworker_award',cat:'Karier',when:'working',target:'coworker',title:'Rekan mendapat penghargaan',text:'{npc} memperoleh penghargaan atas hasil kerja yang konsisten. Kamu bisa ikut mendukungnya.',choices:[{label:'Ucapkan selamat',hint:'Hubungan profesional menjadi lebih baik.',effect:{player:{stats:{happiness:3,reputation:2}},target:{stats:{happiness:5},relationDelta:7}}},{label:'Pelajari kebiasaan kerjanya',hint:'Kamu mendapat inspirasi untuk meningkatkan performa.',effect:{player:{performance:5,stats:{discipline:3}},target:{stats:{happiness:2}}}}]},
-{id:'career_candidate',cat:'Karier',when:'working',title:'Masuk daftar kandidat promosi',text:'Atasan mempertimbangkanmu untuk posisi lebih tinggi dan meminta bukti kesiapan.',choices:[{label:'Ambil tantangan tambahan',hint:'Peluang promosi menguat, tetapi beban kerja meningkat.',effect:{player:{performance:9,reputation:4,stats:{stress:4,discipline:2}}}},{label:'Bangun rekam kerja lebih stabil',hint:'Kamu menjaga kualitas hasil kerja.',effect:{player:{performance:6,stats:{discipline:3,stress:-1}}}}]},
+{id:'career_promotion_offer',cat:'Karier',when:'promotionReady',title:'Tawaran promosi jabatan',text:'Atasan menilai hasil kerjamu sudah konsisten dan menawarkan tanggung jawab pada jenjang yang lebih tinggi.',choices:[{label:'Terima promosi',hint:'Pangkat, gaji, dan tanggung jawab meningkat.',effect:{player:{promote:true,performance:3,reputation:3,stats:{confidence:3,stress:3}}}},{label:'Tunda dan persiapkan diri',hint:'Kamu memperkuat kemampuan sebelum mengambil tanggung jawab baru.',effect:{player:{performance:5,stats:{discipline:3,stress:-2}}}}]},{id:'career_candidate',cat:'Karier',when:'working',title:'Masuk daftar kandidat promosi',text:'Atasan mempertimbangkanmu untuk posisi lebih tinggi dan meminta bukti kesiapan.',choices:[{label:'Ambil tantangan tambahan',hint:'Peluang promosi menguat, tetapi beban kerja meningkat.',effect:{player:{performance:9,reputation:4,stats:{stress:4,discipline:2}}}},{label:'Bangun rekam kerja lebih stabil',hint:'Kamu menjaga kualitas hasil kerja.',effect:{player:{performance:6,stats:{discipline:3,stress:-1}}}}]},
 {id:'family_parent_support',cat:'Keluarga',when:'parent',title:'Orang tua butuh dukungan',text:'Salah satu orang tuamu sedang menghadapi urusan keluarga dan membutuhkan perhatian.',choices:[{label:'Luangkan waktu untuk membantu',hint:'Kedekatan keluarga bertambah.',effect:{player:{stats:{happiness:4,stress:-2},money:-250000},familyRelation:7}},{label:'Bantu mengatur kebutuhan',hint:'Kamu membantu sambil menjaga keuangan.',effect:{player:{stats:{discipline:3},money:-100000},familyRelation:4}}]},
 {id:'family_parent_retirement',cat:'Keluarga',when:'parentSenior',title:'Orang tua mulai pensiun',text:'Salah satu orang tuamu mulai merencanakan masa pensiun dan membicarakan perubahan rutinitas keluarga.',choices:[{label:'Dukung rencana pensiunnya',hint:'Suasana keluarga lebih tenang.',effect:{player:{stats:{happiness:3,confidence:1}},familyRelation:6}},{label:'Bantu meninjau anggaran',hint:'Keluarga lebih siap menghadapi perubahan pemasukan.',effect:{player:{stats:{discipline:3},money:-200000},familyRelation:4}}]},
 {id:'family_sibling_success',cat:'Keluarga',when:'sibling',title:'Kabar baik dari saudara',text:'Salah satu saudaramu mendapatkan hasil baik di sekolah atau kegiatan yang sedang dijalani.',choices:[{label:'Rayakan bersama keluarga',hint:'Kebahagiaan keluarga meningkat.',effect:{player:{stats:{happiness:5}},siblingRelation:8}},{label:'Dukung target berikutnya',hint:'Kamu menunjukkan perhatian dan dukungan.',effect:{player:{stats:{confidence:2,reputation:1}},siblingRelation:6}}]},
@@ -1992,6 +1992,7 @@ function lifeeEventEligible(event){
  const condition=event.when;
  if(condition==='school')return G.age>=6&&G.age<=18;
  if(condition==='working')return !!G.job&&G.age<65;
+ if(condition==='promotionReady')return !!G.job&&G.age<65&&G.careerYears>=2&&G.workPerformance>=75;
  if(condition==='parent')return aliveParents.length>0;
  if(condition==='parentSenior')return aliveParents.some(p=>p.age>=58);
  if(condition==='sibling')return (G.siblings||[]).length>0;
@@ -2062,7 +2063,7 @@ function lifeeApplyEventEffect(event,choice){
  if(player.reputation)G.reputation=clamp(G.reputation+player.reputation);
  if(player.schoolScore)G.schoolScore=clamp(G.schoolScore+player.schoolScore);
  if(player.performance)G.workPerformance=clamp(G.workPerformance+player.performance);
- if(player.salaryPercent&&G.job)G.job.salary=Math.round(G.job.salary*(1+player.salaryPercent/100));
+ if(player.salaryPercent&&G.job){const oldSalary=G.job.salary;G.job.salary=Math.round(G.job.salary*(1+player.salaryPercent/100));lifeeCareerLog('Kenaikan gaji',G.job,'Gaji berubah dari '+fmt(oldSalary)+' menjadi '+fmt(G.job.salary)+' melalui event');}
  if(player.promote&&G.job){const old=G.job.salary;G.job.rank=(G.job.rank||1)+1;G.job.salary=Math.round(G.job.salary*1.14);G.careerYears=0;G.promotionCount=(G.promotionCount||0)+1;lifeeCareerLog('Promosi',G.job,'Kenaikan gaji dari '+fmt(old)+' menjadi '+fmt(G.job.salary)+' melalui event');}
  if(effect.familyRelation)(G.parents||[]).forEach(p=>{if(p.alive!==false)p.relation=clamp((p.relation||0)+effect.familyRelation)});
  if(effect.siblingRelation)(G.siblings||[]).forEach(n=>n.relation=clamp((n.relation||0)+effect.siblingRelation));
@@ -2103,6 +2104,22 @@ function lifeeSyncEventPopup(){
 }
 const __lifeeRenderBeforeEventPopup=render;
 render=function(){__lifeeRenderBeforeEventPopup();lifeeSyncEventPopup()};
+
+
+/* LIFE EVENT NPC STAT NORMALIZATION — event attributes are stored on every NPC */
+const __lifeeEventNpcUpgrade=upgradeNpc;
+upgradeNpc=function(n){
+ const npc=__lifeeEventNpcUpgrade(n);
+ npc.confidence=clamp(npc.confidence??55);
+ npc.discipline=clamp(npc.discipline??55);
+ npc.appearance=clamp(npc.appearance??55);
+ npc.schoolScore=clamp(npc.schoolScore??60);
+ npc.wealth=Math.max(0,Number(npc.wealth)||0);
+ npc.performance=clamp(npc.performance??55);
+ npc.stress=clamp(npc.stress??25);
+ return npc;
+};
+/* END NPC STAT NORMALIZATION */
 
 document.addEventListener('click',e=>{
  const tabBtn=e.target.closest('[data-tab]');if(tabBtn){tab=tabBtn.dataset.tab;render();return}
