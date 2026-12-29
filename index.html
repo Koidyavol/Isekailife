@@ -132,6 +132,7 @@ function mapStarterPositions(squad,formation){
  formationSlots(formation).forEach(function(pos){
   var p=pool.filter(function(x){return x.pos===pos}).sort(function(a,b){return b.ovr-a.ovr})[0];
   if(!p)p=pool.filter(function(x){return group(x.pos)===group(pos)}).sort(function(a,b){return b.ovr-a.ovr})[0];
+  if(!p)p=pool.slice().sort(function(a,b){return b.ovr-a.ovr})[0];
   if(p){pool.splice(pool.indexOf(p),1);map[String(p.id)]=pos}
  });
  return map;
@@ -142,7 +143,7 @@ function applyCoachFormation(squad,formation){
  function group(pos){return ['DL','DC','DR'].includes(pos)?'DEF':['DM','MC','ML','MR'].includes(pos)?'MID':['AML','AMC','AMR','ST'].includes(pos)?'ATT':pos}
  slots.forEach(function(pos){
   var exact=pool.filter(function(p){return p.pos===pos}).sort(function(a,b){return b.ovr-a.ovr})[0];
-  var p=exact||pool.filter(function(x){return group(x.pos)===group(pos)}).sort(function(a,b){return b.ovr-a.ovr})[0];
+  var p=exact||pool.filter(function(x){return group(x.pos)===group(pos)}).sort(function(a,b){return b.ovr-a.ovr})[0]||pool.slice().sort(function(a,b){return b.ovr-a.ovr})[0];
   if(p){pool.splice(pool.indexOf(p),1);p.starter=true;positions[String(p.id)]=pos;chosen.push(p)}
  });
  squad.forEach(function(p){p.starter=chosen.includes(p)});
