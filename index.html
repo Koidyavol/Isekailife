@@ -224,12 +224,57 @@ function matchTactics(side){
    tackling:'Normal',counterPress:false,timeWasting:'Normal'},et);
  }
  let idx=side===0?m.f.a:m.f.b,ai=(S.clubManagers&&S.clubManagers[idx])||{};
- let style=ai.style||'Seimbang';
- return {style:style,tempo:ai.tempo||'Normal',width:ai.width||'Normal',
-  mentality:ai.mentality||'Seimbang',pressing:ai.pressing||(style==='Pressing'?'Tinggi':'Standar'),
-  defensiveLine:ai.defensiveLine||'Normal',
-  passing:ai.passing||(style==='Penguasaan bola'?'Pendek':style==='Serangan balik'?'Langsung':'Campuran'),
-  tackling:ai.tackling||'Normal',counterPress:!!ai.counterPress,timeWasting:ai.timeWasting||'Normal'};
+ let state=(m.aiCoachState||(m.aiCoachState={}))[side]||(m.aiCoachState[side]={});
+ let style=state.style||ai.style||'Seimbang';
+ return {style:style,tempo:state.tempo||ai.tempo||'Normal',width:state.width||ai.width||'Normal',
+  mentality:state.mentality||ai.mentality||'Seimbang',pressing:state.pressing||ai.pressing||(style==='Pressing'?'Tinggi':'Standar'),
+  defensiveLine:state.defensiveLine||ai.defensiveLine||'Normal',
+  passing:state.passing||ai.passing||(style==='Penguasaan bola'?'Pendek':style==='Serangan balik'?'Langsung':'Campuran'),
+  tackling:state.tackling||ai.tackling||'Normal',counterPress:state.counterPress===undefined?!!ai.counterPress:!!state.counterPress,timeWasting:state.timeWasting||ai.timeWasting||'Normal'};
+}
+function runOpponentCoach(side){
+ let m=S.liveMatch;if(!m)return;
+ let idx=side===0?m.f.a:m.f.b;if(idx===0)return;
+ let ai=(S.clubManagers&&S.clubManagers[idx])||{},state=(m.aiCoachState||(m.aiCoachState={}))[side]||(m.aiCoachState[side]={});
+ if(state.lastDecision===m.minute)return;
+ state.lastDecision=m.minute;
+ let diff=m.score[side]-m.score[1-side],minute=m.minute,ability=ai.ability||65;
+ let personality=ai.personality||'Adaptif',base=ai.style||'Seimbang';
+ // Pelatih mengambil keputusan sendiri; keputusan lawan tidak pernah membaca atau menyalin taktik user.
+ if(minute<12)return;
+ if(diff<0&&minute>=55){
+  state.mentality=minute>=75?'Sangat menyerang':'Serang';
+  state.tempo='Cepat';state.pressing=ability>=78?'Ekstrem':'Tinggi';
+  if(personality==='Konservatif')state.mentality='Serang';
+  if(personality==='Pragmatis'){state.passing='Langsung';state.style='Serangan balik'}
+  else if(personality==='Dominan'){state.style='Penguasaan bola';state.passing='Pendek'}
+  else state.style=base==='Seimbang'?'Pressing':base;
+  state.defensiveLine='Tinggi';state.counterPress=ability>=72;
+ }else if(diff>0&&minute>=65){
+  state.mentality=minute>=82?'Sangat bertahan':'Bertahan';
+  state.tempo='Lambat';state.timeWasting=minute>=75?'Sering':'Normal';
+  state.pressing=personality==='Konservatif'?'Rendah':'Standar';
+  state.defensiveLine='Rendah';state.counterPress=false;
+  state.style=personality==='Dominan'?'Penguasaan bola':'Serangan balik';
+ }else if(diff===0&&minute>=60){
+  state.mentality=personality==='Ofensif'?'Serang':'Seimbang';
+  state.tempo=personality==='Ofensif'?'Cepat':'Normal';
+  state.style=base;state.pressing=base==='Pressing'?'Tinggi':'Standar';
+ }else if(minute===30||minute===45){
+  state.style=base;state.mentality=ai.mentality||'Seimbang';
+  state.tempo=ai.tempo||'Normal';state.pressing=ai.pressing||(base==='Pressing'?'Tinggi':'Standar');
+ }
+ if(minute>=45&&minute%15===0){
+  let squad=m.enemyPlayers||[],active=squad.filter(p=>p.starter&&!p.injuryWeeks),bench=squad.filter(p=>!p.starter&&!p.injuryWeeks);
+  let tired=active.filter(p=>p.pos!=='GK').sort((a,b)=>(m.energy[side][a.id]??100)-(m.energy[side][b.id]??100))[0];
+  let replacement=tired&&bench.filter(p=>playerGroup(p.pos)===playerGroup(tired.pos)).sort((a,b)=>playerMatchRating(b)-playerMatchRating(a))[0];
+  let urgency=diff<0?65:diff>0?78:72;
+  if(tired&&replacement&&(m.energy[side][tired.id]??100)<urgency&&replacement.ovr>=tired.ovr-10&&m.substitutionCount[side]<5){
+   tired.starter=false;replacement.starter=true;m.energy[side][replacement.id]=100;
+   m.playerStats[side].push({id:replacement.id,name:replacement.name,goals:0,assists:0,shots:0,passes:0,tackles:0,yellowCards:0,redCards:0,rating:6,minutes:0});
+   m.substitutionCount[side]++;m.events.push(minute+"' 🧠 Pelatih "+(ai.name||'AI')+" mengubah pemain: "+replacement.name+" masuk menggantikan "+tired.name+".");
+  }
+ }
 }
 function matchSideStrength(side){
  let m=S.liveMatch,userSide=m.f.a===0?0:1,t=matchTactics(side),bias=0;
@@ -571,7 +616,8 @@ function ensure(){
  S.clubManagers=S.clubManagers||[];S.aiBudgets=S.aiBudgets||[];S.players=(S.players||[]).filter(Boolean);S.players.forEach(initPlayer);
  if(Array.isArray(S.clubRosters))S.clubRosters.forEach(function(r){(r||[]).forEach(initPlayer)});
  for(var i=0;i<S.league.length;i++){
-  if(!S.clubManagers[i])S.clubManagers[i]={name:first[Math.floor(Math.random()*first.length)]+' '+['Hughes','Silva','Moretti','Fischer','Alonso','Bennett'][Math.floor(Math.random()*6)],style:['Seimbang','Penguasaan bola','Pressing','Serangan balik'][Math.floor(Math.random()*4)],confidence:68+Math.floor(Math.random()*23),ability:55+Math.floor(Math.random()*36),years:1+Math.floor(Math.random()*8)};
+  if(!S.clubManagers[i])S.clubManagers[i]={name:first[Math.floor(Math.random()*first.length)]+' '+['Hughes','Silva','Moretti','Fischer','Alonso','Bennett'][Math.floor(Math.random()*6)],style:['Seimbang','Penguasaan bola','Pressing','Serangan balik'][Math.floor(Math.random()*4)],personality:['Dominan','Pragmatis','Ofensif','Konservatif','Adaptif'][Math.floor(Math.random()*5)],formation:['4-3-3','4-2-3-1','4-4-2','3-5-2','5-3-2'][Math.floor(Math.random()*5)],mentality:'Seimbang',tempo:'Normal',width:'Normal',pressing:'Standar',defensiveLine:'Normal',passing:'Campuran',confidence:68+Math.floor(Math.random()*23),ability:55+Math.floor(Math.random()*36),years:1+Math.floor(Math.random()*8)};
+  else {var cm=S.clubManagers[i];cm.personality=cm.personality||['Dominan','Pragmatis','Ofensif','Konservatif','Adaptif'][i%5];cm.formation=cm.formation||['4-3-3','4-2-3-1','4-4-2','3-5-2','5-3-2'][i%5];cm.ability=cm.ability||65;}
   if(typeof S.aiBudgets[i]!=='number')S.aiBudgets[i]=Math.round((S.league[i].strength||60)*(S.league[i].strength||60)*1300+5000000);
  }
  if(!S.academy||!Array.isArray(S.academy.prospects))S.academy={season:S.season||1,prospects:makeProspects()};
