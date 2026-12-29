@@ -69,7 +69,7 @@ function assert(condition, message) {
       G.eventHistory = [];
       window.__savedLifeEventCatalog = LIFE_EVENT_CATALOG.slice();
       const definition = LIFE_EVENT_CATALOG.find(item => item.id === "npc_promotion");
-      assert(!!definition, "Template event promosi NPC tidak tersedia.");
+      if (!definition) throw new Error("Template event promosi NPC tidak tersedia.");
       LIFE_EVENT_CATALOG.splice(0, LIFE_EVENT_CATALOG.length, definition);
       const event = makeEvent();
       G.pendingEvent = event;
@@ -100,7 +100,7 @@ function assert(condition, message) {
       G.eventHistory = [];
       window.__savedLifeEventCatalog = LIFE_EVENT_CATALOG.slice();
       const definition = LIFE_EVENT_CATALOG.find(item => item.id === "npc_new_baby");
-      assert(!!definition, "Template event keluarga NPC tidak tersedia.");
+      if (!definition) throw new Error("Template event keluarga NPC tidak tersedia.");
       LIFE_EVENT_CATALOG.splice(0, LIFE_EVENT_CATALOG.length, definition);
       const previousRandom = Math.random;
       Math.random = () => 0;
