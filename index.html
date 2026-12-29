@@ -123,7 +123,20 @@ function toggle(id){let p=S.players.find(x=>x.id===id);if(p.injuryWeeks>0||p.ban
 function drawPitch(){if(!document.getElementById('pitch'))return;var formationEl=document.getElementById('formation'),styleEl=document.getElementById('style'),tempoEl=document.getElementById('tempo'),widthEl=document.getElementById('width');if(formationEl)formationEl.value=S.formation;if(styleEl)styleEl.value=S.style;if(tempoEl)tempoEl.value=S.tempo||'Normal';if(widthEl)widthEl.value=S.width||'Normal';let st=S.players.filter(p=>p.starter);let layouts={'4-3-3':['GK',['DL','DC','DC','DR'],['MC','MC','MC'],['AML','ST','AMR']],'4-4-2':['GK',['DL','DC','DC','DR'],['ML','MC','MC','MR'],['ST','ST']],'3-5-2':['GK',['DC','DC','DC'],['ML','DM','MC','DM','MR'],['ST','ST']],'4-2-3-1':['GK',['DL','DC','DC','DR'],['DM','DM'],['AML','AMC','AMR'],['ST']],'5-3-2':['GK',['DL','DC','DC','DC','DR'],['MC','MC','MC'],['ST','ST']]};let rows=(layouts[S.formation]||layouts['4-3-3']).map(row=>Array.isArray(row)?row:[row]);let used=new Set(),picks=rows.flat().map(pos=>{let found=st.find((x,i)=>!used.has(i)&&x.pos===pos);if(!found)found=st.find((x,i)=>!used.has(i)&&(['DL','DC','DR'].includes(pos)&&['DL','DC','DR'].includes(x.pos)||['DM','MC','ML','MR'].includes(pos)&&['DM','MC','ML','MR'].includes(x.pos)||['AML','AMC','AMR','ST'].includes(pos)&&['AML','AMC','AMR','ST'].includes(x.pos)));if(found)used.add(st.indexOf(found));return found});let p=0;document.getElementById('pitch').innerHTML=rows.map(row=>'<div class="line">'+row.map(pos=>{let player=picks[p++];return '<span class="dot" title="'+(player?player.name+' • '+player.pos:'')+'">'+(player?player.name.split(' ').slice(0,1)[0].slice(0,3):pos)+'</span>'}).join('')+'</div>').join('')+'<div class="small" style="text-align:center">Formasi '+S.formation+' • 11 pemain</div>'}
 function train(){if(S.weekAction){msg('Aktivitas pekan ini sudah digunakan: '+S.weekAction+'.');return}if(S.money<120000){msg('Dana tidak cukup untuk latihan (Rp 120.000).');return}S.money-=120000;S.weekAction='Latihan';S.players.forEach(p=>{if(p.starter&&!p.injuryWeeks&&!p.banWeeks){let ageFactor=p.age<=22?.12:p.age<=25?.06:p.age>=31?-.05:0,coachBonus=(S.staff?.coach?.level||0)*.045,chance=Math.max(.03,Math.min(.38,.10+ageFactor+coachBonus));p.attrs=p.attrs||makeAttr(p.ovr);if(p.ovr<(p.potential||p.ovr+5)&&Math.random()<chance){let keys=[...TECH,...MENT,...PHYS],key=keys[Math.floor(Math.random()*keys.length)];p.attrs[key]=Math.min(99,(p.attrs[key]||p.ovr)+1);p.ovr=Math.min(p.potential||99,p.ovr+1);p.lastDevelopment='Latihan pekan '+S.week}p.fitness=Math.max(70,p.fitness-5);p.morale=Math.min(100,p.morale+2)}else p.fitness=Math.min(100,p.fitness+5)});msg('Latihan selesai. Perkembangan dipengaruhi usia, potensi, dan kualitas pelatih.');save(true);update();render('dashboard')}
 function rest(){if(S.weekAction){msg('Aktivitas pekan ini sudah digunakan: '+S.weekAction+'.');return}S.weekAction='Istirahat';S.players.forEach(p=>{p.fitness=Math.min(100,p.fitness+12);if(p.injuryWeeks>0)p.injuryWeeks=Math.max(0,p.injuryWeeks-1);p.morale=Math.min(100,p.morale+3)});msg('Skuad beristirahat dan memulihkan kondisi.');save(true);update();render('dashboard')}
-let matchTimer=null;const MATCH_TICK_MS=650;function stopMatchClock(){if(matchTimer){clearInterval(matchTimer);matchTimer=null}}function startMatchClock(){stopMatchClock();matchTimer=setInterval(()=>{if(!S||!S.liveMatch||S.liveMatch.done){stopMatchClock();return}let m=S.liveMatch;if(m.halfTimePauseTicks>0){m.halfTimePauseTicks--;if(m.halfTimePauseTicks===0){m.events.push("46' Babak kedua dimulai!");renderMatch()}return}advanceMatch()},MATCH_TICK_MS)}function makePlayerStatRows(players){return players.map(p=>({id:p.id,name:p.name,goals:0,assists:0,shots:0,passes:0,tackles:0,yellowCards:0,redCards:0,rating:6,minutes:0}))}function matchStat(side,player){let rows=S.liveMatch?.playerStats?.[side];return rows&&player?rows.find(p=>p.id===player.id)||null:null}function applyCoachFormation(squad,formation){
+let matchTimer=null;const MATCH_TICK_MS=650;function stopMatchClock(){if(matchTimer){clearInterval(matchTimer);matchTimer=null}}function startMatchClock(){stopMatchClock();matchTimer=setInterval(()=>{if(!S||!S.liveMatch||S.liveMatch.done){stopMatchClock();return}let m=S.liveMatch;if(m.halfTimePauseTicks>0){m.halfTimePauseTicks--;if(m.halfTimePauseTicks===0){m.events.push("46' Babak kedua dimulai!");renderMatch()}return}advanceMatch()},MATCH_TICK_MS)}function makePlayerStatRows(players){return players.map(p=>({id:p.id,name:p.name,goals:0,assists:0,shots:0,passes:0,tackles:0,yellowCards:0,redCards:0,rating:6,minutes:0}))}function matchStat(side,player){let rows=S.liveMatch?.playerStats?.[side];return rows&&player?rows.find(p=>p.id===player.id)||null:null}function formationSlots(formation){
+ return ({'4-3-3':['GK','DL','DC','DC','DR','MC','MC','MC','AML','ST','AMR'],'4-2-3-1':['GK','DL','DC','DC','DR','DM','DM','AML','AMC','AMR','ST'],'4-4-2':['GK','DL','DC','DC','DR','ML','MC','MC','MR','ST','ST'],'3-5-2':['GK','DC','DC','DC','ML','DM','MC','MC','MR','ST','ST'],'5-3-2':['GK','DL','DC','DC','DC','DR','MC','MC','MC','ST','ST']})[formation]||['GK','DL','DC','DC','DR','MC','MC','MC','AML','ST','AMR'];
+}
+function mapStarterPositions(squad,formation){
+ var pool=(squad||[]).filter(function(p){return p&&p.starter&&!p.injuryWeeks&&!p.banWeeks&&!p.loanedOut}).slice(),map={};
+ function group(pos){return ['DL','DC','DR'].includes(pos)?'DEF':['DM','MC','ML','MR'].includes(pos)?'MID':['AML','AMC','AMR','ST'].includes(pos)?'ATT':pos}
+ formationSlots(formation).forEach(function(pos){
+  var p=pool.filter(function(x){return x.pos===pos}).sort(function(a,b){return b.ovr-a.ovr})[0];
+  if(!p)p=pool.filter(function(x){return group(x.pos)===group(pos)}).sort(function(a,b){return b.ovr-a.ovr})[0];
+  if(p){pool.splice(pool.indexOf(p),1);map[String(p.id)]=pos}
+ });
+ return map;
+}
+function applyCoachFormation(squad,formation){
  var slots=({'4-3-3':['GK','DL','DC','DC','DR','MC','MC','MC','AML','ST','AMR'],'4-2-3-1':['GK','DL','DC','DC','DR','DM','DM','AML','AMC','AMR','ST'],'4-4-2':['GK','DL','DC','DC','DR','ML','MC','MC','MR','ST','ST'],'3-5-2':['GK','DC','DC','DC','ML','DM','MC','MC','MR','ST','ST'],'5-3-2':['GK','DL','DC','DC','DC','DR','MC','MC','MC','ST','ST']})[formation]||['GK','DL','DC','DC','DR','MC','MC','MC','AML','ST','AMR'];
  var pool=squad.filter(function(p){return p&&!p.injuryWeeks&&!p.banWeeks&&!p.loanedOut}).slice(),chosen=[],positions={};
  function group(pos){return ['DL','DC','DR'].includes(pos)?'DEF':['DM','MC','ML','MR'].includes(pos)?'MID':['AML','AMC','AMR','ST'].includes(pos)?'ATT':pos}
@@ -216,6 +229,11 @@ function matchPlayers(side){
  let m=S.liveMatch;if(!m)return[];
  let teamIndex=side===0?m.f.a:m.f.b;
  let arr=teamIndex===0?S.players.filter(p=>p.starter&&!p.injuryWeeks&&!p.banWeeks&&!p.loanedOut):m.enemyPlayers.filter(p=>p.starter&&!p.injuryWeeks&&!p.banWeeks&&!p.loanedOut);
+ arr.sort(function(a,b){
+  var order=m.formationOrders&&m.formationOrders[side]||formationSlots('4-3-3');
+  var pa=matchPlayerPosition(a,side),pb=matchPlayerPosition(b,side),ia=order.indexOf(pa),ib=order.indexOf(pb);
+  return (ia<0?99:ia)-(ib<0?99:ib);
+ });
  return arr.slice(0,11);
 }
 function matchPlayerPosition(player,side){
@@ -477,16 +495,18 @@ function startLiveFixture(f,competition){
  if(!f){msg('Jadwal pertandingan tidak tersedia.');return}
  if(S.players.filter(function(p){return p.starter&&!p.injuryWeeks&&!p.banWeeks&&!p.loanedOut}).length<11){msg('Tentukan 11 starter yang fit dan tidak diskors.');return}
  stopMatchClock();
- var oi=f.a===0?f.b:f.a,our=teamStrength(0),opp=teamStrength(oi);
+ var userSide=f.a===0?0:1,aiSide=1-userSide,oi=f.a===0?f.b:f.a,our=teamStrength(0),opp=teamStrength(oi);
  var enemyPlayers=S.clubRosters&&S.clubRosters[oi]&&S.clubRosters[oi].length>=11?S.clubRosters[oi]:makePlayers(opp,S.league[oi].name);
  enemyPlayers.forEach(function(p){if(p.injuryWeeks||p.banWeeks||p.loanedOut)p.starter=false});
- var ai=(S.clubManagers&&S.clubManagers[oi])||{},aiPositions=applyCoachFormation(enemyPlayers,ai.formation||'4-3-3');
+ var ai=(S.clubManagers&&S.clubManagers[oi])||{},aiFormation=ai.formation||'4-3-3',aiPositions=applyCoachFormation(enemyPlayers,aiFormation);
  var activeEnemy=enemyPlayers.filter(function(p){return p.starter&&!p.injuryWeeks&&!p.banWeeks&&!p.loanedOut}).length;
  if(activeEnemy<11)enemyPlayers.filter(function(p){return !p.starter&&!p.injuryWeeks&&!p.banWeeks&&!p.loanedOut}).slice(0,11-activeEnemy).forEach(function(p){p.starter=true});
- var homeSquad=f.a===0?S.players:enemyPlayers,awaySquad=f.b===0?S.players:enemyPlayers,playerPositions=[{},{}];
- playerPositions[f.a===0?1:0]=aiPositions;
+ var homeSquad=f.a===0?S.players:enemyPlayers,awaySquad=f.b===0?S.players:enemyPlayers;
+ var playerPositions=[{},{}],formationOrders=[[],[]],userFormation=S.formation||'4-3-3';
+ playerPositions[userSide]=mapStarterPositions(S.players,userFormation);playerPositions[aiSide]=aiPositions;
+ formationOrders[userSide]=formationSlots(userFormation);formationOrders[aiSide]=formationSlots(aiFormation);
  var stats=[{shots:0,onTarget:0,passes:0,passAttempts:0,tackles:0,fouls:0,crosses:0,offsides:0,corners:0,xG:0},{shots:0,onTarget:0,passes:0,passAttempts:0,tackles:0,fouls:0,crosses:0,offsides:0,corners:0,xG:0}];
- var m={f:f,competition:competition,minute:0,score:[0,0],events:['Kick-off! Pertandingan '+(competition==='cup'?'piala':competition==='europe'?'Eropa':'liga')+' dimulai.'],our:our,opp:opp,enemyPlayers:enemyPlayers,playerPositions:playerPositions,
+ var m={f:f,competition:competition,minute:0,score:[0,0],events:['Kick-off! Pertandingan '+(competition==='cup'?'piala':competition==='europe'?'Eropa':'liga')+' dimulai.'],our:our,opp:opp,enemyPlayers:enemyPlayers,playerPositions:playerPositions,formationOrders:formationOrders,
   playerStats:[makePlayerStatRows(homeSquad.filter(function(p){return p.starter&&!p.injuryWeeks&&!p.banWeeks&&!p.loanedOut}).slice(0,11)),makePlayerStatRows(awaySquad.filter(function(p){return p.starter&&!p.injuryWeeks&&!p.banWeeks&&!p.loanedOut}).slice(0,11))],
   energy:[{},{}],substitutionCount:[0,0],ballSide:Math.random()<.55?0:1,ball:{x:50,y:50},possession:[0,0],stats:stats,transitionSide:null,halfTimePauseTicks:0,halfTimeShown:false,done:false};
  S.liveMatch=m;renderMatch();startMatchClock();
@@ -989,9 +1009,9 @@ function playEuropeMatch(){
  var c=S.continental&&S.continental.competitions[S.continental.userCompetition],f=pendingEurope(c);if(!c||!f){msg('Tidak ada jadwal Eropa yang menunggu.');return}
  if(S.players.filter(function(p){return p.starter&&!p.injuryWeeks&&!p.banWeeks}).length<11){msg('Tentukan 11 starter yang fit terlebih dahulu.');return}
  var uid='user_'+S.continental.season,oppId=f.a===uid?f.b:f.a,opp=c.teams.find(function(t){return t.id===oppId}),enemy=makePlayers(opp.strength,opp.name);
- var aiPositions=applyCoachFormation(enemy,opp.formation||(opp.manager&&opp.manager.formation)||'4-3-3');
+ var aiFormation=opp.formation||(opp.manager&&opp.manager.formation)||'4-3-3',aiPositions=applyCoachFormation(enemy,aiFormation),userFormation=S.formation||'4-3-3',userPositions=mapStarterPositions(S.players,userFormation);
  var stats=[{shots:0,onTarget:0,passes:0,passAttempts:0,tackles:0,fouls:0,crosses:0,offsides:0,corners:0,xG:0},{shots:0,onTarget:0,passes:0,passAttempts:0,tackles:0,fouls:0,crosses:0,offsides:0,corners:0,xG:0}];
- S.liveMatch={f:{a:0,b:1},competition:'europe',europeFixtureId:f.id,europeOpponent:opp,europeCompKey:c.key,minute:0,score:[0,0],events:['Kick-off! '+c.title+' dimulai.'],our:teamStrength(0),opp:opp.strength,enemyPlayers:enemy,playerPositions:[{},aiPositions],playerStats:[makePlayerStatRows(S.players.filter(function(p){return p.starter&&!p.injuryWeeks&&!p.banWeeks&&!p.loanedOut}).slice(0,11)),makePlayerStatRows(enemy.filter(function(p){return p.starter&&!p.injuryWeeks&&!p.banWeeks&&!p.loanedOut}).slice(0,11))],energy:[{},{}],substitutionCount:[0,0],ballSide:Math.random()<.55?0:1,ball:{x:50,y:50},possession:[0,0],stats:stats,transitionSide:null,halfTimePauseTicks:0,halfTimeShown:false,done:false};
+ S.liveMatch={f:{a:0,b:1},competition:'europe',europeFixtureId:f.id,europeOpponent:opp,europeCompKey:c.key,minute:0,score:[0,0],events:['Kick-off! '+c.title+' dimulai.'],our:teamStrength(0),opp:opp.strength,enemyPlayers:enemy,playerPositions:[userPositions,aiPositions],formationOrders:[formationSlots(userFormation),formationSlots(aiFormation)],playerStats:[makePlayerStatRows(S.players.filter(function(p){return p.starter&&!p.injuryWeeks&&!p.banWeeks&&!p.loanedOut}).slice(0,11)),makePlayerStatRows(enemy.filter(function(p){return p.starter&&!p.injuryWeeks&&!p.banWeeks&&!p.loanedOut}).slice(0,11))],energy:[{},{}],substitutionCount:[0,0],ballSide:Math.random()<.55?0:1,ball:{x:50,y:50},possession:[0,0],stats:stats,transitionSide:null,halfTimePauseTicks:0,halfTimeShown:false,done:false};
  stopMatchClock();renderMatch();startMatchClock();
 }
 function applyEuropeResult(m){
