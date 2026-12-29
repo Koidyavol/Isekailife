@@ -149,6 +149,16 @@ function assert(condition, message) {
       m.energy[0] = m.energy[0] || {};
       m.enemyPlayers.filter(p => p.starter && p.pos !== "GK").forEach(p => { m.energy[0][p.id] = 35; });
       runOpponentCoach(0);
+      m.minute = 70;
+      runOpponentCoach(0);
+      const pitchPlayerIndex = matchPlayers(0).findIndex(p => matchPlayerPosition(p, 0) !== "GK");
+      const savedBall = m.ball;
+      const beforeMove = matchPitchCoords(0, pitchPlayerIndex, 0);
+      m.ball = { x: 80, y: 20 };
+      const afterMove = matchPitchCoords(0, pitchPlayerIndex, 0);
+      m.ball = savedBall;
+      const playersRespondToBall = pitchPlayerIndex >= 0 &&
+        Math.abs(beforeMove.x - afterMove.x) + Math.abs(beforeMove.y - afterMove.y) > 1;
       const result = {
         fixture: [fixture.a, fixture.b],
         userSide: 1,
@@ -159,6 +169,8 @@ function assert(condition, message) {
         userNaturalPositionsUnchanged,
         opponentNaturalPositionsUnchanged,
         AIAdaptsWhenBehind,
+        AIFormationShiftWhenBehind: m.aiCoachState[0].formation === "4-2-4",
+        playersRespondToBall,
         substitutionsWithinLimit: m.substitutionCount[0] <= 5
       };
       S.liveMatch = null;
@@ -171,6 +183,8 @@ function assert(condition, message) {
     assert(awayMatch.userFormationSlots === 11 && awayMatch.AIFormationSlots === 11, "Pemetaan formasi laga tandang tidak lengkap: " + JSON.stringify(awayMatch));
     assert(awayMatch.userNaturalPositionsUnchanged && awayMatch.opponentNaturalPositionsUnchanged, "Posisi alami pemain berubah saat formasi diterapkan.");
     assert(awayMatch.AIAdaptsWhenBehind, "Pelatih AI tidak mengubah pendekatan saat tertinggal.");
+    assert(awayMatch.AIFormationShiftWhenBehind, "Pelatih AI tidak mengubah formasi saat tertinggal di akhir laga.");
+    assert(awayMatch.playersRespondToBall, "Posisi pemain tidak mengikuti pergerakan bola.");
     assert(awayMatch.substitutionsWithinLimit, "AI melampaui batas pergantian pemain.");
     record("Laga tandang, formasi, dan adaptasi AI", awayMatch);
 
