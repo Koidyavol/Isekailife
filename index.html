@@ -185,6 +185,7 @@ function automaticSubstitutions(m){
    var incoming=bench.filter(function(p){return playerGroup(p.pos)===playerGroup(role)}).sort(function(a,b){return playerMatchRating(b)-playerMatchRating(a)})[0];
    if(!incoming||incoming.ovr<(outgoing.ovr||0)-9)break;
    outgoing.starter=false;incoming.starter=true;m.energy[side][incoming.id]=100;
+   if(m.playerPositions){m.playerPositions[side]=m.playerPositions[side]||{};delete m.playerPositions[side][String(outgoing.id)];m.playerPositions[side][String(incoming.id)]=role}
    m.playerStats[side].push({id:incoming.id,name:incoming.name,goals:0,assists:0,shots:0,passes:0,tackles:0,yellowCards:0,redCards:0,rating:6,minutes:0});
    m.substitutionCount[side]++;
    m.events.push(m.minute+"' 🔄 Pergantian "+matchSideName(side)+": "+incoming.name+" masuk menggantikan "+outgoing.name+".");
@@ -306,7 +307,7 @@ function runOpponentCoach(side){
   var urgency=diff<0?62:diff>0?78:70;
   if(tired&&replacement&&(m.energy[side][tired.id]??100)<urgency&&replacement.ovr>=tired.ovr-10&&m.substitutionCount[side]<5){
    tired.starter=false;replacement.starter=true;m.energy[side][replacement.id]=100;
-   if(m.playerPositions){m.playerPositions[side]=m.playerPositions[side]||{};m.playerPositions[side][String(replacement.id)]=tiredPos}
+   if(m.playerPositions){m.playerPositions[side]=m.playerPositions[side]||{};delete m.playerPositions[side][String(tired.id)];m.playerPositions[side][String(replacement.id)]=tiredPos}
    m.playerStats[side].push({id:replacement.id,name:replacement.name,goals:0,assists:0,shots:0,passes:0,tackles:0,yellowCards:0,redCards:0,rating:6,minutes:0});
    m.substitutionCount[side]++;m.events.push(minute+"' 🧠 Pelatih "+(ai.name||'AI')+" mengganti "+tired.name+" dengan "+replacement.name+".");
   }
