@@ -125,6 +125,56 @@ function assert(condition, message) {
     assert(match.report && match.report.length === 2, "Laporan pertandingan tidak tercatat.");
     record("Pertandingan live otomatis", match);
 
+    const awayMatch = await page.evaluate(() => {
+      const fixture = S.fixtures.find(f => !f.done && f.b === 0);
+      if (!fixture) return { missingFixture: true };
+      const userPositionsBefore = S.players.map(p => [String(p.id), p.pos]);
+      const opponentIndex = fixture.a;
+      const opponentRoster = S.clubRosters && S.clubRosters[opponentIndex];
+      const opponentPositionsBefore = (opponentRoster || []).map(p => [String(p.id), p.pos]);
+      startLiveFixture(fixture, "league");
+      stopMatchClock();
+      const m = S.liveMatch;
+      const userIds = S.players.filter(p => p.starter && !p.injuryWeeks && !p.banWeeks && !p.loanedOut).map(p => String(p.id));
+      const trackedUserIds = m.playerStats[1].map(p => String(p.id));
+      const aiIds = m.playerStats[0].map(p => String(p.id));
+      const userNaturalPositionsUnchanged = JSON.stringify(userPositionsBefore) === JSON.stringify(S.players.map(p => [String(p.id), p.pos]));
+      const opponentNaturalPositionsUnchanged = !opponentRoster || JSON.stringify(opponentPositionsBefore) === JSON.stringify(opponentRoster.map(p => [String(p.id), p.pos]));
+      m.score[0] = 0;
+      m.score[1] = 1;
+      m.minute = 55;
+      runOpponentCoach(0);
+      const AIAdaptsWhenBehind = ["Serang", "Sangat menyerang"].includes(m.aiCoachState[0].mentality);
+      m.minute = 60;
+      m.energy[0] = m.energy[0] || {};
+      m.enemyPlayers.filter(p => p.starter && p.pos !== "GK").forEach(p => { m.energy[0][p.id] = 35; });
+      runOpponentCoach(0);
+      const result = {
+        fixture: [fixture.a, fixture.b],
+        userSide: 1,
+        userStatsCorrectlyOnAwaySide: userIds.length === 11 && userIds.every(id => trackedUserIds.includes(id)),
+        AIStatsOnHomeSide: aiIds.length >= 11,
+        userFormationSlots: Object.keys(m.playerPositions[1] || {}).length,
+        AIFormationSlots: Object.keys(m.playerPositions[0] || {}).length,
+        userNaturalPositionsUnchanged,
+        opponentNaturalPositionsUnchanged,
+        AIAdaptsWhenBehind,
+        substitutionsWithinLimit: m.substitutionCount[0] <= 5
+      };
+      S.liveMatch = null;
+      render("dashboard");
+      return result;
+    });
+    assert(!awayMatch.missingFixture, "Jadwal tandang tidak ditemukan untuk pengujian.");
+    assert(awayMatch.userStatsCorrectlyOnAwaySide, "Statistik pemain kita tertukar pada laga tandang: " + JSON.stringify(awayMatch));
+    assert(awayMatch.AIStatsOnHomeSide, "Statistik AI tidak masuk sisi kandang.");
+    assert(awayMatch.userFormationSlots === 11 && awayMatch.AIFormationSlots === 11, "Pemetaan formasi laga tandang tidak lengkap: " + JSON.stringify(awayMatch));
+    assert(awayMatch.userNaturalPositionsUnchanged && awayMatch.opponentNaturalPositionsUnchanged, "Posisi alami pemain berubah saat formasi diterapkan.");
+    assert(awayMatch.AIAdaptsWhenBehind, "Pelatih AI tidak mengubah pendekatan saat tertinggal.");
+    assert(awayMatch.substitutionsWithinLimit, "AI melampaui batas pergantian pemain.");
+    record("Laga tandang, formasi, dan adaptasi AI", awayMatch);
+
+
     const seasonChecks = [];
     for (let cycle = 0; cycle < 2; cycle++) {
       const result = await page.evaluate(() => {
