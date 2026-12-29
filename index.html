@@ -324,7 +324,7 @@ function advanceMatch(){
    let staminaLoad=.16+Math.max(0,70-(p.stamina||p.ovr))*0.002+pressingLoad+tempoLoad+mentalityLoad;
    m.energy[team][p.id]=Math.max(35,(m.energy[team][p.id]??100)-Math.max(.07,staminaLoad));
    let row=matchStat(team,p);if(row)row.minutes=(row.minutes||0)+1;
-  })});automaticSubstitutions(m);let side=m.ballSide,op=1-side,tactics=matchTactics(side),defTactics=matchTactics(op),roll=Math.random();
+  })});automaticSubstitutions(m);runOpponentCoach(0);runOpponentCoach(1);let side=m.ballSide,op=1-side,tactics=matchTactics(side),defTactics=matchTactics(op),roll=Math.random();
   if(tactics.tempo==='Cepat')roll=Math.max(0,roll-.025);else if(tactics.tempo==='Lambat')roll=Math.min(.999,roll+.025);
   let sideName=matchSideName(side),opName=matchSideName(op);
   m.possession[side]++;
